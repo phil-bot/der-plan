@@ -1,0 +1,21 @@
+services:
+  app:
+    image: ghcr.io/phil-bot/der-plan:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      BASE_URL: ${BASE_URL:-http://localhost:8080}
+      CREATE_SECRET: ${CREATE_SECRET:-}
+      MAX_EVENTS_PER_DAY: ${MAX_EVENTS_PER_DAY:-10}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      MAIL_MODE: ${MAIL_MODE:-}
+    volumes:
+      - der-plan-data:/data     # Datenbank (Backup siehe README)
+
+volumes:
+  der-plan-data:

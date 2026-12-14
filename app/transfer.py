@@ -1,0 +1,302 @@
+"""Export und Import einer Veranstaltung als JSON.
+
+Die Datei enthält bewusst KEINE Zugangslinks und KEINE E-Mail-Adresse.
+Beziehungen werden über Namen angegeben (Teilnehmer, Kategorien, Listen). Namen müssen
+daher innerhalb einer Veranstaltung eindeutig sein, was die App beim Anlegen ohnehin erzwingt.
+"""
+import datetime
+import json
+import re
+import sqlite3
+
+from app.costs import participants_json
+
+FORMAT = "der-plan-export"
+VERSION = 5
+MAX_ITEMS = 5000
+MEAL_SLOTS = ("morgens", "mittags", "abends", "kuchen")
+PRESENCE_MODES = ("none", "presence_days")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+class TransferError(Exception):
+    """Fehler mit einer Meldung für die Nutzerin bzw. den Nutzer (auf Deutsch)."""
+
+
+# ---------- Export ----------
+def export_event(conn, eid):
+    ev = conn.execute("SELECT name, date_from, date_to FROM events WHERE id = ?", (eid,)).fetchone()
+    parts = conn.execute("SELECT id, name, group_name FROM participants WHERE event_id = ? ORDER BY id", (eid,)).fetchall()
+    pname = {r["id"]: r["name"] for r in parts}
+
+    cats = conn.execute("SELECT id, name, participant_ids, presence_mode FROM cost_categories WHERE event_id = ? ORDER BY id",
+                        (eid,)).fetchall()
+    cname = {c["id"]: c["name"] for c in cats}
+    expenses = conn.execute("SELECT category_id, payer_id, description, amount_cents, incurred_on FROM expenses "
+                            "WHERE event_id = ? ORDER BY incurred_on, id", (eid,)).fetchall()
+
+    meals = conn.execute("SELECT id, day, slot, description, link, cook_id, cook_group FROM meals WHERE event_id = ? "
+                         "ORDER BY day, id", (eid,)).fetchall()
+    meal_items = {}
+    for it in conn.execute("SELECT name, note, checked, meal_id FROM shopping_items WHERE event_id = ? "
+                           "AND meal_id IS NOT NULL ORDER BY id", (eid,)):
+        meal_items.setdefault(it["meal_id"], []).append({"name": it["name"], "note": it["note"], "checked": bool(it["checked"])})
+
+    lists = conn.execute("SELECT id, name FROM wish_lists WHERE event_id = ? ORDER BY position, id", (eid,)).fetchall()
+    lname = {l["id"]: l["name"] for l in lists}
+
+    return {
+        "format": FORMAT,
+        "version": VERSION,
+        "exported_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "event": {"name": ev["name"], "date_from": ev["date_from"], "date_to": ev["date_to"]},
+        "participants": [{"name": p["name"], "group": p["group_name"]} for p in parts],
+        "categories": [{
+            "name": c["name"],
+            "presence_mode": c["presence_mode"],
+            "participants": sorted(pname[x] for x in json.loads(c["participant_ids"]) if x in pname),
+        } for c in cats],
+        "expenses": [{
+            "category": cname.get(e["category_id"]),
+            "payer": pname.get(e["payer_id"]),
+            "description": e["description"],
+            "amount_cents": e["amount_cents"],
+            "incurred_on": e["incurred_on"],
+        } for e in expenses],
+        "meals": [{
+            "day": m["day"],
+            "slot": m["slot"],
+            "description": m["description"],
+            "link": m["link"],
+            "cook": pname.get(m["cook_id"]) or None,
+            "cook_group": m["cook_group"] or "",
+            "items": meal_items.get(m["id"], []),
+        } for m in meals],
+        "shopping": [{"name": s["name"], "note": s["note"], "checked": bool(s["checked"])} for s in conn.execute(
+            "SELECT name, note, checked FROM shopping_items WHERE event_id = ? AND meal_id IS NULL ORDER BY id", (eid,))],
+        "wish_lists": [l["name"] for l in lists],
+        "wishes": [{
+            "list": lname.get(w["list_id"]),
+            "kind": w["kind"],
+            "text": w["text"],
+            "participant": pname.get(w["participant_id"]),
+            "group": w["group_name"] or "",
+            "done": bool(w["done"]),
+        } for w in conn.execute("SELECT list_id, kind, text, participant_id, group_name, done FROM wishes "
+                                "WHERE event_id = ? ORDER BY id", (eid,))],
+        "presence": [{"participant": pname.get(r["participant_id"]), "day": r["day"]} for r in conn.execute(
+            "SELECT participant_id, day FROM presence WHERE event_id = ? ORDER BY day, participant_id", (eid,))],
+    }
+
+
+# ---------- Import ----------
+def _text(value, max_len, field):
+    s = str(value or "").strip()
+    if not s:
+        raise TransferError(f"{field} fehlt")
+    if len(s) > max_len:
+        raise TransferError(f"{field} ist zu lang")
+    return s
+
+
+def _opt(value, max_len):
+    return str(value or "").strip()[:max_len]
+
+
+def _date(value, field):
+    s = str(value or "").strip()
+    if not s:
+        return ""
+    if not DATE_RE.match(s):
+        raise TransferError(f"{field}: Datum im Format JJJJ-MM-TT erwartet, gefunden „{s}“")
+    try:
+        return datetime.date.fromisoformat(s).isoformat()
+    except ValueError:
+        raise TransferError(f"{field}: „{s}“ ist kein gültiges Datum")
+
+
+def _items(data, key):
+    value = data.get(key, [])
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise TransferError(f"Abschnitt „{key}“ muss eine Liste sein")
+    if len(value) > MAX_ITEMS:
+        raise TransferError(f"Abschnitt „{key}“ hat zu viele Einträge")
+    return value
+
+
+def _entry(value, key):
+    if not isinstance(value, dict):
+        raise TransferError(f"Ein Eintrag in „{key}“ hat ein falsches Format")
+    return value
+
+
+def _cents(value):
+    try:
+        cents = int(value)
+    except (TypeError, ValueError):
+        raise TransferError("Betrag fehlt oder ist ungültig")
+    if cents < 0:
+        raise TransferError("Betrag darf nicht negativ sein")
+    return cents
+
+
+def import_event(conn, data, target=None):
+    """Legt eine Veranstaltung aus einem Export an und gibt ihre ID zurück.
+
+    Ohne target: neue Veranstaltung. Mit target: alle Daten der bestehenden Veranstaltung werden ersetzt.
+    Alles oder nichts: Bei einem Fehler wird nichts gespeichert.
+    Die Zugangslinks werden hier NICHT erzeugt; das übernimmt der Aufrufer.
+    """
+    if not isinstance(data, dict) or data.get("format") != FORMAT:
+        raise TransferError("Das ist keine DER-PLAN-Exportdatei.")
+    version = data.get("version")
+    if not isinstance(version, int) or version > VERSION:
+        raise TransferError("Die Datei stammt von einer neueren Version von DER PLAN.")
+    try:
+        return _import(conn, data, target)
+    except TransferError:
+        conn.rollback()
+        raise
+    except sqlite3.IntegrityError:
+        conn.rollback()
+        raise TransferError("Die Datei enthält doppelte Namen (Teilnehmer, Kategorie oder Liste).")
+    except (AttributeError, TypeError, ValueError, KeyError):
+        conn.rollback()
+        raise TransferError("Die Datei hat ein unerwartetes Format.")
+
+
+WIPE_ORDER = ("presence", "wishes", "wish_lists", "shopping_items", "meals", "expenses", "cost_categories", "participants")
+
+
+def _import(conn, data, target=None):
+    ev = data.get("event")
+    if not isinstance(ev, dict):
+        raise TransferError("Abschnitt „event“ fehlt")
+    name = _text(ev.get("name"), 120, "Name der Veranstaltung")
+    df, dt = _date(ev.get("date_from"), "Von"), _date(ev.get("date_to"), "Bis")
+    if bool(df) != bool(dt):
+        raise TransferError("Von und Bis müssen gemeinsam angegeben sein")
+    if df and dt and dt < df:
+        raise TransferError("Das Enddatum liegt vor dem Startdatum")
+
+    def in_range(day, field):
+        if not df:
+            raise TransferError(f"{field}: Die Veranstaltung hat keinen Zeitraum")
+        if not (df <= day <= dt):
+            raise TransferError(f"{field} {day} liegt außerhalb des Zeitraums der Veranstaltung")
+
+    def ref(value, table, what):
+        """Name -> ID. Leer ergibt None."""
+        if value in (None, ""):
+            return None
+        if value not in table:
+            raise TransferError(f"{what} „{value}“ kommt in der Datei nicht vor")
+        return table[value]
+
+    if target is None:
+        eid = conn.execute("INSERT INTO events (name, date_from, date_to) VALUES (?, ?, ?)", (name, df, dt)).lastrowid
+    else:
+        eid = target
+        conn.execute("UPDATE events SET name = ?, date_from = ?, date_to = ? WHERE id = ?", (name, df, dt, eid))
+        for table in WIPE_ORDER:
+            conn.execute(f"DELETE FROM {table} WHERE event_id = ?", (eid,))
+
+    pid = {}
+    for p in _items(data, "participants"):
+        p = _entry(p, "participants")
+        pname = _text(p.get("name"), 80, "Teilnehmer-Name")
+        if pname in pid:
+            raise TransferError(f"Teilnehmer „{pname}“ kommt doppelt vor")
+        pid[pname] = conn.execute("INSERT INTO participants (event_id, name, group_name) VALUES (?, ?, ?)",
+                                  (eid, pname, _opt(p.get("group"), 80))).lastrowid
+
+    cid = {}
+    for c in _items(data, "categories"):
+        c = _entry(c, "categories")
+        cname = _text(c.get("name"), 80, "Kategoriename")
+        mode = c.get("presence_mode") or "none"
+        if mode == "expense_day":  # alter Modus, entfällt: wer nicht dabei ist, wird nicht angewählt
+            mode = "none"
+        if mode not in PRESENCE_MODES:
+            raise TransferError(f"Unbekannte Anwesenheitsart „{mode}“ bei „{cname}“")
+        members = [ref(x, pid, "Teilnehmer") for x in (c.get("participants") or [])]
+        cid[cname] = conn.execute(
+            "INSERT INTO cost_categories (event_id, name, participant_ids, presence_mode) VALUES (?, ?, ?, ?)",
+            (eid, cname, participants_json([m for m in members if m is not None]), mode)).lastrowid
+
+    for e in _items(data, "expenses"):
+        e = _entry(e, "expenses")
+        cat = ref(e.get("category"), cid, "Kategorie")
+        payer = ref(e.get("payer"), pid, "Zahlende Person")
+        if cat is None or payer is None:
+            raise TransferError("Eine Ausgabe hat keine Kategorie oder keine zahlende Person")
+        incurred = _date(e.get("incurred_on"), "Datum der Ausgabe") or datetime.date.today().isoformat()
+        conn.execute("INSERT INTO expenses (event_id, category_id, payer_id, description, amount_cents, incurred_on) "
+                     "VALUES (?, ?, ?, ?, ?, ?)",
+                     (eid, cat, payer, _opt(e.get("description"), 200), _cents(e.get("amount_cents")), incurred))
+
+    lists = data.get("wish_lists")
+    if lists is None:
+        lists = ["Mitbringsel", "Wünsche", "Spiele"]
+    if not isinstance(lists, list):
+        raise TransferError("Abschnitt „wish_lists“ muss eine Liste sein")
+    lid = {}
+    for pos, lname in enumerate(lists):
+        lname = _text(lname, 80, "Listenname")
+        lid[lname] = conn.execute("INSERT INTO wish_lists (event_id, name, position) VALUES (?, ?, ?)",
+                                  (eid, lname, pos)).lastrowid
+
+    for m in _items(data, "meals"):
+        m = _entry(m, "meals")
+        day = _date(m.get("day"), "Tag")
+        if not day:
+            raise TransferError("Eine Mahlzeit hat kein Datum")
+        in_range(day, "Mahlzeit am Tag")
+        slot = m.get("slot")
+        if slot not in MEAL_SLOTS:
+            raise TransferError(f"Unbekannte Mahlzeit „{slot}“")
+        cook_group = _opt(m.get("cook_group"), 80)
+        cook = None if cook_group else ref(m.get("cook"), pid, "Koch")
+        mid = conn.execute(
+            "INSERT INTO meals (event_id, day, slot, description, link, cook_id, cook_group) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (eid, day, slot, _text(m.get("description"), 300, "Gericht"), _opt(m.get("link"), 500), cook,
+             cook_group)).lastrowid
+        for it in _items(m, "items"):
+            it = _entry(it, "items")
+            conn.execute("INSERT INTO shopping_items (event_id, name, note, checked, meal_id) VALUES (?, ?, ?, ?, ?)",
+                         (eid, _text(it.get("name"), 150, "Artikel"), _opt(it.get("note"), 150),
+                          1 if it.get("checked") else 0, mid))
+
+    for s in _items(data, "shopping"):
+        s = _entry(s, "shopping")
+        conn.execute("INSERT INTO shopping_items (event_id, name, note, checked) VALUES (?, ?, ?, ?)",
+                     (eid, _text(s.get("name"), 150, "Artikel"), _opt(s.get("note"), 150), 1 if s.get("checked") else 0))
+
+    for w in _items(data, "wishes"):
+        w = _entry(w, "wishes")
+        lst = ref(w.get("list"), lid, "Liste")
+        if lst is None:
+            raise TransferError("Ein Wunsch hat keine Liste")
+        if w.get("kind") not in (None, "bring", "wish"):
+            raise TransferError(f"Unbekannte Art „{w.get('kind')}“ bei einem Wunsch")
+        # Die Art ergibt sich aus der Person: mit Person = Packliste, ohne = Wunsch
+        group = "" if w.get("kind") == "wish" else _opt(w.get("group"), 80)
+        who = None if (w.get("kind") == "wish" or group) else ref(w.get("participant"), pid, "Teilnehmer")
+        conn.execute("INSERT INTO wishes (event_id, list_id, kind, text, participant_id, group_name, done) "
+                     "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                     (eid, lst, "bring" if (who or group) else "wish", _text(w.get("text"), 200, "Text"), who, group,
+                      1 if ((who or group) and w.get("done")) else 0))
+
+    for r in _items(data, "presence"):
+        r = _entry(r, "presence")
+        p = ref(r.get("participant"), pid, "Teilnehmer")
+        day = _date(r.get("day"), "Anwesenheit")
+        if p is None or not day:
+            raise TransferError("Ein Anwesenheitseintrag ist unvollständig")
+        in_range(day, "Anwesenheit am Tag")
+        conn.execute("INSERT OR IGNORE INTO presence (event_id, participant_id, day) VALUES (?, ?, ?)", (eid, p, day))
+
+    conn.commit()
+    return eid

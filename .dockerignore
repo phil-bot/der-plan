@@ -1,0 +1,13 @@
+.git
+.github
+.gitignore
+.env
+.env.*
+data/
+tests/
+__pycache__/
+*.pyc
+*.db
+docker-compose*.yml
+README.md
+LICENSE

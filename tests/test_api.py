@@ -1,0 +1,332 @@
+"""API-Test mit temporärer Datenbank. Startet den Server in einem Thread (zufälliger Port).
+
+Es werden keine Beispieldaten angelegt; jeder Test erzeugt seine Daten selbst.
+Ausführen: python3 tests/test_api.py
+"""
+import json
+import os
+import re
+from pathlib import Path
+import sys
+import tempfile
+import threading
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path.insert(0, ROOT)
+
+os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(), "test.db")
+os.environ["CREATE_SECRET"] = "geheim"
+os.environ["MAIL_MODE"] = "log"
+
+from app import mail, main  # noqa: E402
+from app.db import connect, create_event, new_token  # noqa: E402
+
+SENT = []
+mail.send = lambda to, subject, body: SENT.append(body)  # Mails abfangen statt senden
+main.Handler.log_message = lambda *a: None
+
+conn = connect()
+EID = create_event(conn, "Test-Veranstaltung", "2026-12-29", "2027-01-03")
+for name, group in [("Sandra", "Sandra & Markus"), ("Markus", "Sandra & Markus"), ("Björn", ""), ("Jule", "")]:
+    conn.execute("INSERT INTO participants (event_id, name, group_name) VALUES (?, ?, ?)", (EID, name, group))
+conn.commit()
+W = new_token(conn, EID, "write")
+R = new_token(conn, EID, "read")
+main.Handler.conn = conn
+server = ThreadingHTTPServer(("127.0.0.1", 0), main.Handler)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+BASE = f"http://127.0.0.1:{server.server_address[1]}"
+
+
+def call(method, path, token=None, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(BASE + "/api" + path, data=data, method=method,
+                                 headers={"Content-Type": "application/json"})
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"{}")
+
+
+def ok(method, path, token, body=None):
+    status, data = call(method, path, token, body)
+    assert status == 200, (method, path, status, data)
+    return data
+
+
+def person(name):
+    return next(p for p in ok("GET", "/participants", W) if p["name"] == name)
+
+
+def test_access():
+    assert call("GET", "/event", "falsch")[0] == 401
+    ev = ok("GET", "/event", W)
+    assert ev["role"] == "write" and ev["date_from"] == "2026-12-29"
+    assert ok("GET", "/event", R)["role"] == "read"
+    assert call("POST", "/participants", R, {"name": "Test"})[0] == 403
+
+
+def test_no_seed_data():
+    assert ok("GET", "/costs", W)["categories"] == []
+    assert ok("GET", "/shopping", W) == []
+    assert ok("GET", "/meals", W) == []
+    assert [l["name"] for l in ok("GET", "/wish-lists", W)] == ["Mitbringsel", "Wünsche", "Spiele"]
+    # Keine Beispieldaten im Code: kein Seed-Modul und keine Beispiel-Datei
+    root = Path(__file__).resolve().parent.parent
+    assert not (root / "app" / "seed.py").exists() and not (root / "seed").exists()
+
+
+def test_costs_modes_and_balance():
+    ok("POST", "/costs/categories", W, {"name": "Bier"})
+    cat = next(c for c in ok("GET", "/costs", W)["categories"] if c["name"] == "Bier")
+    ids = [p["id"] for p in ok("GET", "/participants", W)]
+    s = ok("PUT", f"/costs/categories/{cat['id']}", W, {"participant_ids": ids, "presence_mode": "presence_days"})
+    assert sum(b["balance_cents"] for b in s["balances"]) == 0
+    assert call("PUT", f"/costs/categories/{cat['id']}", W, {"presence_mode": "expense_day"})[0] == 400
+    s = ok("POST", "/costs/expenses", W, {"description": "Eis", "amount": "12,50", "category_id": cat["id"],
+                                         "payer_id": ids[0], "incurred_on": "2026-12-30"})
+    assert sum(b["balance_cents"] for b in s["balances"]) == 0
+    assert any(e["amount_cents"] == 1250 for e in s["expenses"])
+
+
+def test_costs_presence_days_weighting():
+    cat = next(c for c in ok("GET", "/costs", W)["categories"] if c["name"] == "Bier")
+    sandra, jule = person("Sandra"), person("Jule")
+    for day in ["2026-12-29", "2026-12-30", "2026-12-31"]:
+        ok("PUT", "/presence", W, {"participant_id": sandra["id"], "day": day, "present": True})
+    ok("PUT", "/presence", W, {"participant_id": jule["id"], "day": "2026-12-29", "present": True})
+    ok("POST", "/costs/expenses", W, {"description": "Test", "amount": "10", "category_id": cat["id"],
+                                     "payer_id": jule["id"], "incurred_on": "2026-12-30"})
+    s = ok("GET", "/costs", W)
+    assert sum(b["balance_cents"] for b in s["balances"]) == 0
+    # Sandra war 3 Tage da (Gewicht 3), Jule 1 Tag: Sandra zahlt 3/4 von 10 €
+    bal = {b["name"]: b["balance_cents"] for b in s["balances"]}
+    assert bal["Sandra"] < 0 and bal["Jule"] > 0
+
+
+def test_category_delete_rules():
+    ok("POST", "/costs/categories", W, {"name": "Lösch"})
+    cat = next(c for c in ok("GET", "/costs", W)["categories"] if c["name"] == "Lösch")
+    ok("DELETE", f"/costs/categories/{cat['id']}", W)
+    assert not any(c["name"] == "Lösch" for c in ok("GET", "/costs", W)["categories"])
+
+
+def test_presence_click():
+    sandra = person("Sandra")
+    ok("PUT", "/presence", W, {"participant_id": sandra["id"], "day": "2027-01-01", "present": True})
+    assert "2027-01-01" in [r["day"] for r in ok("GET", "/presence", W) if r["participant_id"] == sandra["id"]]
+    ok("PUT", "/presence", W, {"participant_id": sandra["id"], "day": "2027-01-01", "present": False})
+    assert "2027-01-01" not in [r["day"] for r in ok("GET", "/presence", W) if r["participant_id"] == sandra["id"]]
+    assert call("PUT", "/presence", W, {"participant_id": sandra["id"], "day": "2030-01-01", "present": True})[0] == 400
+
+
+def test_meals_and_shopping_origin():
+    ok("POST", "/meals", W, {"day": "2026-12-31", "slot": "abends", "description": "Raclette",
+                             "link": "https://example.org/r", "cook_id": ""})
+    meal = next(m for m in ok("GET", "/meals", W) if m["description"] == "Raclette")
+    assert "recipe" not in meal
+    ok("POST", f"/meals/{meal['id']}/items", W, {"name": "Raclette-Käse", "note": "500 g"})
+    item = next(m for m in ok("GET", "/meals", W) if m["id"] == meal["id"])["items"][0]
+    entry = next(s for s in ok("GET", "/shopping", W) if s["id"] == item["id"])
+    assert entry["meal_description"] == "Raclette" and entry["meal_slot"] == "abends"
+    ok("PATCH", f"/shopping/{item['id']}", W, {"checked": True})
+    assert next(m for m in ok("GET", "/meals", W) if m["id"] == meal["id"])["items"][0]["checked"] == 1
+    assert call("PATCH", f"/meals/{meal['id']}", W, {"day": "2030-01-01"})[0] == 400
+
+
+def test_wish_kind_follows_person():
+    """Ohne Person ist es ein Wunsch, mit Person steht es auf der Packliste. Eine Art-Angabe wird ignoriert."""
+    spiele = next(l for l in ok("GET", "/wish-lists", W) if l["name"] == "Spiele")
+    sandra = person("Sandra")
+    ok("POST", "/wishes", W, {"list_id": spiele["id"], "text": "Skyjo", "participant_id": sandra["id"]})
+    ok("POST", "/wishes", W, {"list_id": spiele["id"], "text": "Uno", "participant_id": "", "kind": "bring"})
+    by_text = lambda t: next(w for w in ok("GET", "/wishes", W) if w["text"] == t)
+    skyjo, uno = by_text("Skyjo"), by_text("Uno")
+    assert skyjo["kind"] == "bring" and skyjo["participant_name"] == "Sandra"
+    assert uno["kind"] == "wish" and uno["participant_id"] is None
+    # Wünsche haben keinen Haken
+    ok("PATCH", f"/wishes/{uno['id']}", W, {"done": True})
+    assert by_text("Uno")["done"] == 0
+    # Wunsch erfüllen = Person eintragen
+    ok("PATCH", f"/wishes/{uno['id']}", W, {"participant_id": str(sandra["id"])})
+    assert by_text("Uno")["kind"] == "bring"
+    # Abhaken in der Packliste
+    ok("PATCH", f"/wishes/{skyjo['id']}", W, {"done": True})
+    assert by_text("Skyjo")["done"] == 1
+    # Zurück zum Wunsch: Person entfernen, Haken fällt weg
+    ok("PATCH", f"/wishes/{uno['id']}", W, {"participant_id": ""})
+    assert by_text("Uno")["kind"] == "wish" and by_text("Uno")["done"] == 0
+    # Bearbeiten ohne Liste und Art ändert nur den Text, die Liste bleibt
+    ok("PATCH", f"/wishes/{uno['id']}", W, {"text": "Uno Flip"})
+    assert by_text("Uno Flip")["list_id"] == spiele["id"] and by_text("Uno Flip")["kind"] == "wish"
+
+
+def test_list_management_in_wishes_tab():
+    new = ok("POST", "/wish-lists", W, {"name": "Deko"})
+    deko = next(l for l in ok("GET", "/wish-lists", W) if l["name"] == "Deko")
+    ok("POST", "/wishes", W, {"list_id": deko["id"], "kind": "bring", "text": "Lichterkette"})
+    ok("PATCH", f"/wish-lists/{deko['id']}", W, {"name": "Dekoration"})
+    assert any(l["name"] == "Dekoration" for l in ok("GET", "/wish-lists", W))
+    ok("DELETE", f"/wish-lists/{deko['id']}", W)
+    assert not any(l["name"] == "Dekoration" for l in ok("GET", "/wish-lists", W))
+    assert not any(w["text"] == "Lichterkette" for w in ok("GET", "/wishes", W))  # Einträge gehen mit
+
+
+def test_participant_edit_with_group():
+    ok("POST", "/participants", W, {"name": "Testperson", "group_name": ""})
+    p = person("Testperson")
+    people = ok("PATCH", f"/participants/{p['id']}", W, {"name": "Testperson", "group_name": "Gruppe X"})
+    assert next(x for x in people if x["id"] == p["id"])["group_name"] == "Gruppe X"
+    ok("DELETE", f"/participants/{p['id']}", W)
+
+
+def test_export_import_roundtrip_and_replace():
+    original = ok("GET", "/export", W)
+    text = json.dumps(original)
+    assert "?t=" not in text and "@" not in text and "token" not in text.lower() and "recipe" not in text
+    assert original["format"] == "der-plan-export" and original["version"] == 5
+
+    # Neue Veranstaltung aus Datei: nur mit Geheimwort und Mail
+    SENT.clear()
+    assert call("POST", "/import", None, {"secret": "falsch", "email": "a@b.de", "data": original})[0] == 403
+    assert call("POST", "/import", None, {"secret": "geheim", "email": "a@b.de", "data": {"format": "x"}})[0] == 400
+    assert call("POST", "/import", None, {"secret": "geheim", "email": "a@b.de", "data": original})[0] == 200
+    new_w = re.findall(r"\?t=([^\s]+)", SENT[-1])[0]
+    a = {k: v for k, v in original.items() if k != "exported_at"}
+    b = {k: v for k, v in ok("GET", "/export", new_w).items() if k != "exported_at"}
+    assert a == b, "Export und Re-Import unterscheiden sich"
+
+    # Bestehende Veranstaltung ersetzen: immer möglich, ohne Mail
+    ok("POST", "/meals", W, {"day": "2027-01-02", "slot": "mittags", "description": "Nur temporär", "cook_id": ""})
+    assert any(m["description"] == "Nur temporär" for m in ok("GET", "/meals", W))
+    status, res = call("POST", "/event/import", W, {"data": {"format": "falsch"}})
+    assert status == 400 and any(m["description"] == "Nur temporär" for m in ok("GET", "/meals", W)), "Fehler darf nichts ändern"
+    ok("POST", "/event/import", W, {"data": original})
+    assert not any(m["description"] == "Nur temporär" for m in ok("GET", "/meals", W))
+    assert json.dumps({k: v for k, v in ok("GET", "/export", W).items() if k != "exported_at"}, sort_keys=True) == \
+        json.dumps(a, sort_keys=True)
+    assert call("POST", "/event/import", R, {"data": original})[0] == 403
+
+
+def test_expense_day_in_old_export_maps_to_none():
+    data = ok("GET", "/export", W)
+    data["categories"][0]["presence_mode"] = "expense_day"
+    ok("POST", "/event/import", W, {"data": data})
+    assert ok("GET", "/costs", W)["categories"][0]["presence_mode"] == "none"
+
+
+def test_create_requires_secret_and_email():
+    assert call("POST", "/events", None, {"secret": "x", "name": "A", "email": "a@b.de"})[0] == 403
+    assert call("POST", "/events", None, {"secret": "geheim", "name": "A", "email": "kein-mail"})[0] == 400
+    SENT.clear()
+    status, _ = call("POST", "/events", None, {"secret": "geheim", "name": "Neu", "email": "a@b.de",
+                                               "date_from": "2027-01-01", "date_to": "2027-01-02"})
+    assert status == 200 and len(SENT) == 1
+
+
+def test_delete_event_removes_access():
+    SENT.clear()
+    call("POST", "/events", None, {"secret": "geheim", "name": "Weg", "email": "a@b.de"})
+    token = re.findall(r"\?t=([^\s]+)", SENT[-1])[0]
+    assert ok("GET", "/event", token)["name"] == "Weg"
+    ok("DELETE", "/event", token)
+    assert call("GET", "/event", token)[0] == 401
+
+
+def test_read_only_cannot_write_but_can_export():
+    assert call("PUT", "/costs/categories/1", R, {"presence_mode": "none"})[0] == 403
+    assert call("GET", "/export", R)[0] == 200
+
+
+def test_read_link_is_single_and_rotates():
+    url = ok("POST", "/event/share-link", W)["url"]
+    token = re.findall(r"\?t=([^\s]+)", url)[0]
+    assert ok("GET", "/event", token)["role"] == "read"
+    second = re.findall(r"\?t=([^\s]+)", ok("POST", "/event/share-link", W)["url"])[0]
+    assert call("GET", "/event", token)[0] == 401          # alter Lese-Link ist ungültig
+    assert ok("GET", "/event", second)["role"] == "read"
+    assert call("POST", "/event/share-link", second)[0] == 403  # Nur-Lesen darf keinen Link erzeugen
+    assert ok("GET", "/event", W)["role"] == "write"       # Bearbeiten-Link bleibt gültig
+
+
+def test_retention_rules():
+    from datetime import date
+    from app import retention as r
+    assert r.add_years(date(2024, 2, 29), 2) == date(2026, 2, 28)          # kein Schaltjahr: 28. Februar
+    assert r.delete_on("2027-01-03", "2026-12-01") == date(2029, 1, 3)     # zwei Jahre nach dem letzten Tag
+    assert r.delete_on("", "2026-12-01 10:00:00") == date(2028, 12, 1)     # ohne Bis-Datum: Anlegedatum
+    assert r.delete_on("2027-01-03", "2026-12-01", "2031-06-30") == date(2031, 6, 30)  # Verlängerung gilt
+    assert r.extend(date(2029, 1, 3), date(2026, 5, 1)) == date(2031, 1, 3)  # von bisherigem Datum aus
+    assert r.extend(date(2029, 1, 3), date(2030, 5, 1)) == date(2032, 5, 1)  # von heute aus, wenn später
+
+
+def test_purge_removes_only_expired():
+    from app import retention
+    old = create_event(conn, "Alt", "2019-12-28", "2020-01-02")
+    keep = create_event(conn, "Aktuell", "", "")
+    assert retention.purge_expired(conn) >= 1
+    ids = {r["id"] for r in conn.execute("SELECT id FROM events").fetchall()}
+    assert old not in ids and keep in ids and EID in ids
+
+
+def test_event_reports_delete_date():
+    info = ok("GET", "/event", W)
+    assert info["delete_on"] == "2029-01-03" and isinstance(info["days_left"], int)
+
+
+def test_extend_adds_two_years_and_is_write_only():
+    from datetime import date
+    from app import retention
+    before = ok("GET", "/event", W)["delete_on"]
+    after = ok("POST", "/event/extend", W)["delete_on"]
+    assert after == retention.extend(date.fromisoformat(before), date.today()).isoformat()
+    assert after > before
+    read_only = new_token(conn, EID, "read")
+    assert call("POST", "/event/extend", read_only)[0] == 403
+
+def test_group_is_bringer_and_cook():
+    people = ok("GET", "/participants", W)
+    bjoern = next(p for p in people if p["name"] == "Björn")
+    spiele = next(l for l in ok("GET", "/wish-lists", W) if l["name"] == "Spiele")
+    ok("POST", "/wishes", W, {"list_id": spiele["id"], "text": "Gruppenspiel", "participant_id": "",
+                              "group_name": "Sandra & Markus"})
+    w = next(x for x in ok("GET", "/wishes", W) if x["text"] == "Gruppenspiel")
+    assert w["kind"] == "bring" and w["group_name"] == "Sandra & Markus" and w["participant_id"] is None
+    assert any(x.get("group") == "Sandra & Markus" for x in ok("GET", "/export", W)["wishes"])  # Export kennt die Gruppe
+    ok("PATCH", f"/wishes/{w['id']}", W, {"participant_id": str(bjoern["id"]), "group_name": ""})
+    w = next(x for x in ok("GET", "/wishes", W) if x["text"] == "Gruppenspiel")
+    assert w["participant_id"] == bjoern["id"] and w["group_name"] == ""  # Person statt Gruppe
+    ok("PATCH", f"/wishes/{w['id']}", W, {"participant_id": "", "group_name": ""})
+    assert next(x for x in ok("GET", "/wishes", W) if x["text"] == "Gruppenspiel")["kind"] == "wish"
+    ok("DELETE", f"/wishes/{w['id']}", W)
+    ok("POST", "/meals", W, {"day": "2026-12-30", "slot": "abends", "description": "Gruppenessen",
+                             "cook_id": "", "cook_group": "Sandra & Markus"})
+    meal = next(m for m in ok("GET", "/meals", W) if m["description"] == "Gruppenessen")
+    assert meal["cook_name"] == "Sandra & Markus" and meal["cook_group"] == "Sandra & Markus"
+    ok("PATCH", f"/meals/{meal['id']}", W, {"cook_id": str(bjoern["id"]), "cook_group": ""})
+    meal = next(m for m in ok("GET", "/meals", W) if m["description"] == "Gruppenessen")
+    assert meal["cook_name"] == "Björn" and meal["cook_group"] == ""
+    ok("PATCH", f"/meals/{meal['id']}", W, {"cook_id": "", "cook_group": "Sandra & Markus"})
+    ok("POST", "/wishes", W, {"list_id": spiele["id"], "text": "Gruppenspiel Export", "participant_id": "",
+                              "group_name": "Sandra & Markus"})
+    # Neue Gruppenfelder überleben Export und Import.
+    snapshot = ok("GET", "/export", W)
+    ok("POST", "/event/import", W, {"data": snapshot})
+    meal = next(m for m in ok("GET", "/meals", W) if m["description"] == "Gruppenessen")
+    assert meal["cook_group"] == "Sandra & Markus"
+    assert any(x["text"] == "Gruppenspiel Export" and x["group_name"] == "Sandra & Markus"
+               for x in ok("GET", "/wishes", W))
+    ok("DELETE", f"/meals/{meal['id']}", W)
+
+if __name__ == "__main__":
+    for name, fn in list(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            fn()
+            print("ok", name)
+    server.shutdown()

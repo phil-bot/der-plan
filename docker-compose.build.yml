@@ -1,0 +1,6 @@
+# Ergänzung zum lokalen Bauen statt Image von ghcr.io:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  app:
+    build: .
+    image: der-plan:local

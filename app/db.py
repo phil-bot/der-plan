@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS meals (
     slot TEXT NOT NULL CHECK (slot IN ('morgens','mittags','abends','kuchen')),
     description TEXT NOT NULL DEFAULT '',
     link TEXT NOT NULL DEFAULT '',
+    details TEXT NOT NULL DEFAULT '',
     cook_id INTEGER REFERENCES participants(id) ON DELETE SET NULL,
     cook_group TEXT NOT NULL DEFAULT ''
 );
@@ -179,6 +180,8 @@ def _additive(conn):
         conn.execute("ALTER TABLE shopping_items ADD COLUMN meal_id INTEGER REFERENCES meals(id) ON DELETE CASCADE")
     if "cook_group" not in _columns(conn, "meals"):
         conn.execute("ALTER TABLE meals ADD COLUMN cook_group TEXT NOT NULL DEFAULT ''")
+    if "details" not in _columns(conn, "meals"):
+        conn.execute("ALTER TABLE meals ADD COLUMN details TEXT NOT NULL DEFAULT ''")
     if "group_name" not in _columns(conn, "wishes"):
         conn.execute("ALTER TABLE wishes ADD COLUMN group_name TEXT NOT NULL DEFAULT ''")
     if "last_access" not in _columns(conn, "events"):

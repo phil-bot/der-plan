@@ -1,4 +1,5 @@
 "use strict";
+const REPO_URL = "https://github.com/phil-bot/der-plan";
 // Der Zugang ist der Magic-Link (?t=...) in der Adresszeile. Er bleibt dort stehen.
 // Es gibt keine Liste und keine Übersicht von Veranstaltungen, auch nicht im Browser.
 const TOKEN = new URLSearchParams(location.search).get("t") || "";
@@ -473,6 +474,10 @@ function mealDetail(m, days, people) {
         <label class="grow2">Link (https://) <input name="link" type="url" maxlength="500" value="${esc(m.link)}"></label>
       </div>
       <div class="row">
+        <label>Details <textarea name="details" rows="4" maxlength="2000" placeholder="z. B. Rezept, Zutaten, Hinweise">
+${esc(m.details)}</textarea></label>
+      </div>
+      <div class="row">
         <label class="mini">Tag ${daySelect("day", days, m.day)}</label>
         <label class="mini">Mahlzeit <select name="slot">${SLOTS.map(([k, v]) => `<option value="${k}" ${k === m.slot ? "selected" : ""}>${v}</option>`).join("")}</select></label>
         <label class="mini">Wer kocht? <select name="who">${whoOptions(people, cookKey(m), "–")}</select></label>
@@ -859,6 +864,11 @@ async function einstellungen(view) {
     <h2>Veranstaltung löschen</h2>
     <p class="muted">Löscht die Veranstaltung mit allen Daten und Zugangslinks sofort und endgültig.</p>
     <button class="btn danger" type="button" id="deleteBtn">Veranstaltung löschen</button>
+  </section>
+  <section class="card">
+    <h2>Über DER PLAN</h2>
+    <p>Version <strong>${esc(EVENT.app_version || "unbekannt")}</strong></p>
+    <p><a href="${REPO_URL}" target="_blank" rel="noopener noreferrer">Quellcode und Hilfe auf GitHub</a></p>
   </section>`;
   renderShare($("#shareBox"));
 

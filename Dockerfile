@@ -17,6 +17,9 @@ COPY --chown=appuser:appuser app ./app
 COPY --chown=appuser:appuser static ./static
 
 USER appuser
+# Version kommt vom Build (CI: Git-Tag), lokal "dev". Steht nach den COPY-Schritten, damit der Layer-Cache erhalten bleibt.
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
 VOLUME ["/data"]
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen(\"http://127.0.0.1:8080/\").status==200 else 1)"

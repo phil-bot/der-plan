@@ -66,6 +66,19 @@ def text(value, max_len=300, field="Text"):
     return s
 
 
+def optional_text(value, max_len=300, field="Text"):
+    """Wie text(), aber leer ist erlaubt."""
+    s = str(value or "").strip()
+    if len(s) > max_len:
+        raise ApiError(400, f"{field} ist zu lang")
+    return s
+
+
+def app_version():
+    """Version des laufenden Images (vom Build aus dem Git-Tag gesetzt), lokal \"dev\"."""
+    return os.environ.get("APP_VERSION", "").strip() or "dev"
+
+
 def euro_to_cents(value):
     s = str(value or "").replace("€", "").replace(" ", "").strip()
     if "," in s and "." in s:  # 1.234,50 -> 1234.50
@@ -231,7 +244,7 @@ def event_info(ctx, _):
     info = {"id": e["id"], "name": e["name"], "date_from": e["date_from"], "date_to": e["date_to"],
             "role": ctx["role"], "last_access": retention.last_use(e["last_access"], e["created_at"]).isoformat(),
             "delete_on": until.isoformat(), "days_left": (until - datetime.date.today()).days,
-            "has_contact_email": bool(e["contact_email"])}
+            "has_contact_email": bool(e["contact_email"]), "app_version": app_version()}
     if ctx["role"] == "write":  # Adresse und Lese-Link sieht nur, wer schreiben darf
         info["contact_email"] = e["contact_email"]
         token = read_link_token(conn, ctx["eid"])
@@ -492,7 +505,7 @@ def delete_shopping(ctx, match):
 
 
 # ---------- Essensplan (Gericht, Koch und Einkaufsliste je Mahlzeit) ----------
-MEALS_SQL = ("SELECT m.id, m.day, m.slot, m.description, m.link, m.cook_id, m.cook_group, "
+MEALS_SQL = ("SELECT m.id, m.day, m.slot, m.description, m.details, m.link, m.cook_id, m.cook_group, "
              "COALESCE(NULLIF(m.cook_group, ''), NULLIF(pa.group_name, ''), pa.name) AS cook_name, "
              "pa.group_name AS cook_participant_group "
              "FROM meals m LEFT JOIN participants pa ON pa.id = m.cook_id WHERE m.event_id = ? ORDER BY m.day, m.id")
@@ -529,9 +542,10 @@ def add_meal(ctx, _):
     d, conn, eid = ctx["body"], ctx["conn"], ctx["eid"]
     day, slot = meal_day_slot(conn, eid, d)
     cook, cook_group = bringer(conn, eid, d.get("cook_id"), d.get("cook_group"))
-    conn.execute("INSERT INTO meals (event_id, day, slot, description, link, cook_id, cook_group) "
-                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                 (eid, day, slot, text(d.get("description"), 300, "Gericht"), safe_link(d.get("link")),
+    conn.execute("INSERT INTO meals (event_id, day, slot, description, details, link, cook_id, cook_group) "
+                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                 (eid, day, slot, text(d.get("description"), 300, "Gericht"),
+                  optional_text(d.get("details"), 2000, "Details"), safe_link(d.get("link")),
                   cook, cook_group))
     conn.commit()
     return meals_list(conn, eid)
@@ -548,12 +562,14 @@ def update_meal(ctx, match):
         raise ApiError(400, "Ungültige Mahlzeit")
     description = text(d["description"], 300, "Gericht") if "description" in d else cur["description"]
     link = safe_link(d["link"]) if "link" in d else cur["link"]
+    details = optional_text(d["details"], 2000, "Details") if "details" in d else cur["details"]
     if "cook_id" in d or "cook_group" in d:
         cook, cook_group = bringer(conn, eid, d.get("cook_id"), d.get("cook_group"))
     else:
         cook, cook_group = cur["cook_id"], cur["cook_group"]
-    conn.execute("UPDATE meals SET day = ?, slot = ?, description = ?, link = ?, cook_id = ?, cook_group = ? WHERE id = ?",
-                 (day, slot, description, link, cook, cook_group, cur["id"]))
+    conn.execute("UPDATE meals SET day = ?, slot = ?, description = ?, details = ?, link = ?, cook_id = ?, "
+                 "cook_group = ? WHERE id = ?",
+                 (day, slot, description, details, link, cook, cook_group, cur["id"]))
     conn.commit()
     return meals_list(conn, eid)
 

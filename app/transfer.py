@@ -12,7 +12,7 @@ import sqlite3
 from app.costs import participants_json
 
 FORMAT = "der-plan-export"
-VERSION = 5
+VERSION = 6
 MAX_ITEMS = 5000
 MEAL_SLOTS = ("morgens", "mittags", "abends", "kuchen")
 PRESENCE_MODES = ("none", "presence_days")
@@ -35,7 +35,7 @@ def export_event(conn, eid):
     expenses = conn.execute("SELECT category_id, payer_id, description, amount_cents, incurred_on FROM expenses "
                             "WHERE event_id = ? ORDER BY incurred_on, id", (eid,)).fetchall()
 
-    meals = conn.execute("SELECT id, day, slot, description, link, cook_id, cook_group FROM meals WHERE event_id = ? "
+    meals = conn.execute("SELECT id, day, slot, description, details, link, cook_id, cook_group FROM meals WHERE event_id = ? "
                          "ORDER BY day, id", (eid,)).fetchall()
     meal_items = {}
     for it in conn.execute("SELECT name, note, checked, meal_id FROM shopping_items WHERE event_id = ? "
@@ -67,6 +67,7 @@ def export_event(conn, eid):
             "day": m["day"],
             "slot": m["slot"],
             "description": m["description"],
+            "details": m["details"] or "",
             "link": m["link"],
             "cook": pname.get(m["cook_id"]) or None,
             "cook_group": m["cook_group"] or "",
@@ -260,9 +261,10 @@ def _import(conn, data, target=None):
         cook_group = _opt(m.get("cook_group"), 80)
         cook = None if cook_group else ref(m.get("cook"), pid, "Koch")
         mid = conn.execute(
-            "INSERT INTO meals (event_id, day, slot, description, link, cook_id, cook_group) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (eid, day, slot, _text(m.get("description"), 300, "Gericht"), _opt(m.get("link"), 500), cook,
-             cook_group)).lastrowid
+            "INSERT INTO meals (event_id, day, slot, description, details, link, cook_id, cook_group) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (eid, day, slot, _text(m.get("description"), 300, "Gericht"), _opt(m.get("details"), 2000),
+             _opt(m.get("link"), 500), cook, cook_group)).lastrowid
         for it in _items(m, "items"):
             it = _entry(it, "items")
             conn.execute("INSERT INTO shopping_items (event_id, name, note, checked, meal_id) VALUES (?, ?, ?, ?, ?)",

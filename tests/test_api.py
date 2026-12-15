@@ -78,6 +78,7 @@ def test_access():
     assert ev["role"] == "write" and ev["date_from"] == "2026-12-29"
     assert ok("GET", "/event", R)["role"] == "read"
     assert call("POST", "/participants", R, {"name": "Test"})[0] == 403
+    assert ev["app_version"] and ok("GET", "/event", R)["app_version"] == ev["app_version"]
 
 
 def test_no_seed_data():
@@ -148,6 +149,30 @@ def test_meals_and_shopping_origin():
     assert call("PATCH", f"/meals/{meal['id']}", W, {"day": "2030-01-01"})[0] == 400
 
 
+def test_meal_details():
+    ok("POST", "/meals", W, {"day": "2026-12-30", "slot": "mittags", "description": "Suppe",
+                             "details": "  Rezept von Oma\nmit Brot  ", "cook_id": ""})
+    meal = next(m for m in ok("GET", "/meals", W) if m["description"] == "Suppe")
+    assert meal["details"] == "Rezept von Oma\nmit Brot"
+    assert any(m["details"] == "Rezept von Oma\nmit Brot" for m in ok("GET", "/export", W)["meals"])
+    ok("PATCH", f"/meals/{meal['id']}", W, {"slot": "abends"})  # ohne Feld bleibt der Text erhalten
+    assert next(m for m in ok("GET", "/meals", W) if m["id"] == meal["id"])["details"] == "Rezept von Oma\nmit Brot"
+    ok("PATCH", f"/meals/{meal['id']}", W, {"details": ""})
+    assert next(m for m in ok("GET", "/meals", W) if m["id"] == meal["id"])["details"] == ""
+    assert call("PATCH", f"/meals/{meal['id']}", W, {"details": "x" * 2001})[0] == 400
+    assert call("PATCH", f"/meals/{meal['id']}", R, {"details": "x"})[0] == 403
+    ok("DELETE", f"/meals/{meal['id']}", W)
+
+
+def test_old_export_without_details_still_imports():
+    data = ok("GET", "/export", W)
+    for m in data["meals"]:
+        m.pop("details", None)
+    data["version"] = 5
+    ok("POST", "/event/import", W, {"data": data})
+    assert all(m["details"] == "" for m in ok("GET", "/meals", W))
+
+
 def test_wish_kind_follows_person():
     """Ohne Person ist es ein Wunsch, mit Person steht es auf der Packliste. Eine Art-Angabe wird ignoriert."""
     spiele = next(l for l in ok("GET", "/wish-lists", W) if l["name"] == "Spiele")
@@ -198,7 +223,7 @@ def test_export_import_roundtrip_and_replace():
     original = ok("GET", "/export", W)
     text = json.dumps(original)
     assert "?t=" not in text and "@" not in text and "token" not in text.lower() and "recipe" not in text
-    assert original["format"] == "der-plan-export" and original["version"] == 5
+    assert original["format"] == "der-plan-export" and original["version"] == 6
 
     # Neue Veranstaltung aus Datei: nur mit Geheimwort und Mail
     SENT.clear()

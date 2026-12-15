@@ -6,6 +6,7 @@
 data/
 tests/
 __pycache__/
+*.bak
 *.pyc
 *.db
 docker-compose*.yml

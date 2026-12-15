@@ -32,6 +32,25 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const eur = (cents) => (cents / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
 const ask = (msg) => window.confirm(msg);
 
+// Icons (Pfade im 24er-Raster). Jeder Icon-Button bekommt aria-label und title.
+const ICONS = {
+  edit: "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
+  trash: "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
+  save: "M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z",
+  add: "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
+  close: "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
+  euro: "M15 18.5c-2.51 0-4.68-1.42-5.76-3.5H15l1-2H8.58c-.05-.33-.08-.66-.08-1s.03-.67.08-1H15l1-2H9.24C10.32 6.92 12.5 5.5 15 5.5c1.61 0 3.09.59 4.23 1.57L21 5.3C19.41 3.87 17.3 3 15 3c-3.92 0-7.24 2.51-8.48 6H3l-1 2h4.06c-.04.33-.06.66-.06 1s.02.67.06 1H3l-1 2h4.52c1.24 3.49 4.56 6 8.48 6 2.31 0 4.41-.87 6-2.3l-1.78-1.77c-1.13.98-2.6 1.57-4.22 1.57z",
+  cart: "M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49c.08-.14.12-.31.12-.48 0-.55-.45-1-1-1H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z",
+  meal: "M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z",
+  list: "M4 10.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm0-6c-.83 0-1.5.67-1.5 1.5S3.17 7.5 4 7.5 5.5 6.83 5.5 6 4.83 4.5 4 4.5zm0 12c-.83 0-1.5.68-1.5 1.5s.68 1.5 1.5 1.5 1.5-.68 1.5-1.5-.67-1.5-1.5-1.5zM7 19h14v-2H7v2zm0-6h14v-2H7v2zm0-8v2h14V5H7z",
+  people: "M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z",
+  settings: "M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z",
+  share: "M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z",
+};
+const icon = (kind) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="${ICONS[kind]}"/></svg>`;
+const ibtn = (kind, label, { type = "button", cls = "", attrs = "" } = {}) =>
+  `<button type="${type}" class="btn icon ${cls}" ${attrs} aria-label="${esc(label)}" title="${esc(label)}">${icon(kind)}</button>`;
+
 function toast(msg) {
   const t = $("#toast");
   t.textContent = msg; t.hidden = false;
@@ -88,9 +107,11 @@ function noDatesCard() {
 }
 
 // ---------- Tabs und Ansicht ----------
+const TAB_ICONS = { kosten: "euro", einkauf: "cart", essen: "meal", wuensche: "list", anwesenheit: "people", einstellungen: "settings" };
+// Text bleibt im Dokument (für Screenreader); bei schmalem Display blendet das CSS ihn aus und zeigt nur das Icon.
 function renderTabs() {
   $("#tabs").innerHTML = TABS.map(([k, label]) =>
-    `<button role="tab" data-tab="${k}" aria-selected="${k === current}">${label}</button>`).join("");
+    `<button role="tab" data-tab="${k}" aria-selected="${k === current}" title="${esc(label)}">${icon(TAB_ICONS[k])}<span class="tab-label">${esc(label)}</span></button>`).join("");
 }
 // ---------- Ansichten neu laden (automatische Aktualisierung) ----------
 const RENDERERS = { kosten, einkauf, essen, wuensche, anwesenheit, einstellungen };
@@ -150,7 +171,7 @@ function currentLink() {
   return `${location.origin}${location.pathname}?t=${encodeURIComponent(TOKEN)}`;
 }
 function shareButton() {
-  return '<button type="button" class="btn ghost" data-share-open data-allow-read>Teilen</button>';
+  return ibtn("share", "Teilen", { cls: "ghost", attrs: "data-share-open data-allow-read" });
 }
 async function copyText(text, input) {
   try {
@@ -219,7 +240,7 @@ async function openShareDialog() {
   dlg.innerHTML = `<form method="dialog" class="stack">
     <h2>Teilen</h2>
     <div class="stack" data-share-body></div>
-    <div class="row"><button type="submit" class="btn ghost">Schließen</button></div>
+    <div class="row">${ibtn("close", "Schließen", { type: "submit", cls: "ghost" })}</div>
   </form>`;
   document.body.append(dlg);
   dlg.addEventListener("close", () => dlg.remove());
@@ -248,7 +269,7 @@ async function kosten(view) {
         <label>Kategorie <select name="category_id" required>${s.categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></label>
         <label>Bezahlt von <select name="payer_id" required>${participantOptions(people, null, "–")}</select></label>
         <label>Datum <input name="incurred_on" type="date"></label>
-        <button class="btn" type="submit">Speichern</button>
+        ${ibtn("save", "Speichern", { type: "submit" })}
       </form>
     </section>
     <section class="card">
@@ -262,17 +283,17 @@ async function kosten(view) {
     </section>
     <section class="card">
       <h2>Ausgaben</h2>
-      ${s.expenses.length ? `<ul class="list">${s.expenses.map((e) => `<li><span class="main">${esc(e.description)}<br><span class="muted">${esc(catNames[e.category_id])} · ${esc(names[e.payer_id] || "?")} · ${esc(e.incurred_on)}</span></span><span class="amt">${eur(e.amount_cents)}</span><button class="btn danger" data-del-exp="${e.id}" aria-label="Ausgabe ${esc(e.description)} löschen">✕</button></li>`).join("")}</ul>` : '<p class="muted">Noch keine Ausgaben.</p>'}
+      ${s.expenses.length ? `<ul class="list">${s.expenses.map((e) => `<li><span class="main">${esc(e.description)}<br><span class="muted">${esc(catNames[e.category_id])} · ${esc(names[e.payer_id] || "?")} · ${esc(e.incurred_on)}</span></span><span class="amt">${eur(e.amount_cents)}</span><button class="btn danger icon" data-del-exp="${e.id}" aria-label="Ausgabe ${esc(e.description)} löschen" title="Löschen">${icon("trash")}</button></li>`).join("")}</ul>` : '<p class="muted">Noch keine Ausgaben.</p>'}
     </section>
     <section class="card" style="grid-column:1/-1">
       <div class="card-head">
         <h2>Kategorien und Verteilung</h2>
-        <button type="button" class="btn plus" id="catPlus" aria-expanded="${catFormOpen}" aria-label="Neue Kategorie anlegen">+</button>
+        <button type="button" class="btn icon" id="catPlus" aria-expanded="${catFormOpen}" aria-label="Neue Kategorie anlegen" title="Neue Kategorie">${icon("add")}</button>
       </div>
       ${catFormOpen ? `<form class="row add-row" id="newCat">
         <label class="grow2">Name der Kategorie <input name="name" maxlength="80" required autofocus></label>
-        <button class="btn" type="submit">Anlegen</button>
-        <button class="btn ghost" type="button" id="catCancel">Abbrechen</button>
+        ${ibtn("add", "Anlegen", { type: "submit" })}
+        ${ibtn("close", "Abbrechen", { cls: "ghost", attrs: 'id="catCancel"' })}
       </form>` : ""}
       <p class="muted">Namen antippen, um Teilnehmer zu wählen oder abzuwählen. Änderungen werden sofort gespeichert.
         Bei <em>Nach Anwesenheitstagen</em> zahlt jeder pro Anwesenheitstag denselben Anteil.</p>
@@ -323,7 +344,7 @@ function catBox(c, people) {
     <div class="cat-head">
       <strong class="cat-name">${esc(c.name)}</strong>
       <select class="cat-mode" data-mode="${c.id}" aria-label="Verteilung für ${esc(c.name)}">${MODES.map(([k, v]) => `<option value="${k}" ${k === c.presence_mode ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>
-      <button type="button" class="btn danger" data-del-cat="${c.id}" aria-label="Kategorie ${esc(c.name)} löschen">Löschen</button>
+      <button type="button" class="btn danger icon" data-del-cat="${c.id}" aria-label="Kategorie ${esc(c.name)} löschen" title="Löschen">${icon("trash")}</button>
     </div>
     <div class="pills">${people.map((p) => `<button type="button" class="pill" aria-pressed="${c.participant_ids.includes(p.id)}" data-cat-pill="${c.id}" data-pid="${p.id}">${esc(p.name)}</button>`).join("")}</div>
     ${c.participant_ids.length ? "" : '<p class="error">Niemand ausgewählt. Diese Kategorie verteilt nichts.</p>'}
@@ -376,15 +397,14 @@ function shopRow(i, withOrigin = true) {
   return `<li class="${i.checked ? "done" : ""}">
     <input type="checkbox" data-shop-check="${i.id}" ${i.checked ? "checked" : ""} aria-label="${esc(i.name)} erledigt">
     <span class="main">${esc(i.name)}${i.note ? ` <span class="muted">· ${esc(i.note)}</span>` : ""}${origin ? `<br>${origin}` : ""}</span>
-    <span class="item-actions"><button type="button" class="btn ghost icon" data-shop-edit="${i.id}" aria-label="${esc(i.name)} bearbeiten" title="Bearbeiten">${ICON_EDIT}</button></span></li>`;
+    <span class="item-actions"><button type="button" class="btn ghost icon" data-shop-edit="${i.id}" aria-label="${esc(i.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></span></li>`;
 }
 function shopEdit(i) {
   return `<li class="editing"><form class="row" data-shop-form="${i.id}">
     <label class="grow2">Artikel <input name="name" maxlength="150" required value="${esc(i.name)}"></label>
     <label class="narrow">Notiz / Menge <input name="note" maxlength="150" value="${esc(i.note || "")}"></label>
-    <button class="btn" type="submit">Speichern</button>
-    <button class="btn ghost" type="button" data-shop-cancel>Abbrechen</button>
-    <button class="btn danger" type="button" data-shop-delete="${i.id}" data-name="${esc(i.name)}">Löschen</button>
+    <button class="btn danger icon" type="button" data-shop-delete="${i.id}" data-name="${esc(i.name)}" aria-label="${esc(i.name)} löschen" title="Löschen">${icon("trash")}</button>
+    ${ibtn("save", "Speichern", { type: "submit" })}
   </form></li>`;
 }
 function wireShop(view, reload) {
@@ -422,7 +442,7 @@ async function einkauf(view) {
     <form class="row" id="shopForm">
       <label>Artikel <input name="name" maxlength="150" required></label>
       <label>Notiz / Menge <input name="note" maxlength="150"></label>
-      <button class="btn" type="submit">Hinzufügen</button>
+      ${ibtn("add", "Hinzufügen", { type: "submit" })}
     </form>
     <ul class="list" style="margin-top:12px">${items.map((i) => shopRow(i)).join("") || '<li class="muted">Leer.</li>'}</ul>
   </section>`;
@@ -456,8 +476,8 @@ function mealDetail(m, days, people) {
         <label class="mini">Tag ${daySelect("day", days, m.day)}</label>
         <label class="mini">Mahlzeit <select name="slot">${SLOTS.map(([k, v]) => `<option value="${k}" ${k === m.slot ? "selected" : ""}>${v}</option>`).join("")}</select></label>
         <label class="mini">Wer kocht? <select name="who">${whoOptions(people, cookKey(m), "–")}</select></label>
-        <button class="btn" type="submit">Speichern</button>
-        <button class="btn danger" type="button" id="mealDel">Gericht löschen</button>
+        ${ibtn("save", "Speichern", { type: "submit" })}
+        <button class="btn danger icon" type="button" id="mealDel" aria-label="Gericht löschen" title="Gericht löschen">${icon("trash")}</button>
       </div>
     </form>
     <h3>Einkaufsliste für dieses Gericht</h3>
@@ -465,7 +485,7 @@ function mealDetail(m, days, people) {
     <form class="row" id="mealItem">
       <label class="grow2">Artikel <input name="name" maxlength="150" required></label>
       <label class="narrow">Notiz / Menge <input name="note" maxlength="150"></label>
-      <button class="btn ghost" type="submit">Artikel hinzufügen</button>
+      ${ibtn("add", "Artikel hinzufügen", { type: "submit" })}
     </form>
     <p class="muted">Die Artikel stehen auch in der Einkaufsliste, dort mit dem Hinweis „aus Essen“.</p>
   </section>`;
@@ -485,7 +505,7 @@ async function essen(view) {
       <label class="mini">Wer kocht? <select name="who">${whoOptions(people, null, "–")}</select></label>
       <label class="grow2">Gericht <input name="description" maxlength="300" required></label>
       <label class="grow2">Link (https://) <input name="link" type="url" maxlength="500"></label>
-      <button class="btn" type="submit">Hinzufügen</button>
+      ${ibtn("add", "Hinzufügen", { type: "submit" })}
     </form>
   </section>
   <section class="card calendar-wrap" aria-label="Essensplan als Kalender">
@@ -533,7 +553,6 @@ async function essen(view) {
 }
 
 // ---------- Listen (ein Unterreiter je Liste, Packliste und Wünsche) ----------
-const ICON_EDIT = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
 const NO_PERSON = "– niemand (Wunsch)";
 function listTabs(lists, items, people) {
   const mine = packPerson ? items.filter((i) => wishKey(i) === packPerson) : [];
@@ -546,13 +565,13 @@ function listTabs(lists, items, people) {
     <div class="list-bar-row">
       <div class="subtabs" role="tablist" aria-label="Listen">
         ${lists.map((l) => `<button type="button" role="tab" class="subtab" aria-selected="${l.id === activeList}" data-list-tab="${l.id}" data-allow-read>${esc(l.name)} <span class="muted">(${items.filter((i) => i.list_id === l.id).length})</span></button>`).join("")}
-        <button type="button" class="btn plus" id="listPlus" aria-expanded="${listFormOpen}" aria-label="Neue Liste anlegen" title="Neue Liste">+</button>
+        <button type="button" class="btn icon" id="listPlus" aria-expanded="${listFormOpen}" aria-label="Neue Liste anlegen" title="Neue Liste">${icon("add")}</button>
       </div>
       <label class="narrow">Filter: Wer bringt es mit? <select id="packPerson" data-allow-read>${whoOptions(people, packPerson, "Alle")}</select></label>
     </div>
     ${listFormOpen ? `<form class="row add-row" id="listForm">
       <label class="grow2">Name der Liste <input name="name" maxlength="80" required placeholder="z. B. Spiele"></label>
-      <button class="btn" type="submit">Anlegen</button>
+      ${ibtn("add", "Anlegen", { type: "submit" })}
     </form>` : ""}
     <p class="muted">${hint} Einträge mit einer Person oder Gruppe stehen auf der Packliste und bekommen einen Haken. Ohne Angabe sind sie Wünsche.</p>
   </section>`;
@@ -561,7 +580,7 @@ function addForm(listId, people) {
   return `<form class="row add-row" data-add-form="${listId}">
     <label class="grow2">Text <input name="text" maxlength="200" required></label>
     <label class="narrow">Wer bringt es mit? <select name="who">${whoOptions(people, packPerson, NO_PERSON)}</select></label>
-    <button class="btn" type="submit">Hinzufügen</button>
+    ${ibtn("add", "Hinzufügen", { type: "submit" })}
   </form>`;
 }
 function itemRow(i, people) {
@@ -572,25 +591,22 @@ function itemRow(i, people) {
   return `<li class="${i.done ? "done" : ""}">
     ${check}
     <span class="main">${esc(i.text)}${who}</span>
-    <span class="item-actions"><button type="button" class="btn ghost icon" data-wish-edit="${i.id}" aria-label="${esc(i.text)} bearbeiten" title="Bearbeiten">${ICON_EDIT}</button></span>
+    <span class="item-actions"><button type="button" class="btn ghost icon" data-wish-edit="${i.id}" aria-label="${esc(i.text)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></span>
   </li>`;
 }
 function wishEdit(i, people) {
   return `<li class="editing"><form class="row" data-wish-form="${i.id}">
-    <p class="muted">Ohne Person oder Gruppe bleibt es ein Wunsch. Mit Person oder Gruppe steht es auf der Packliste.</p>
     <label class="grow2">Text <input name="text" maxlength="200" required value="${esc(i.text)}"></label>
     <label class="narrow">Wer bringt es mit? <select name="who">${whoOptions(people, wishKey(i), NO_PERSON)}</select></label>
-    <button class="btn" type="submit">Speichern</button>
-    <button class="btn ghost" type="button" data-wish-cancel>Abbrechen</button>
-    <button class="btn danger" type="button" data-wish-delete="${i.id}" data-name="${esc(i.text)}">Löschen</button>
+    <button class="btn danger icon" type="button" data-wish-delete="${i.id}" data-name="${esc(i.text)}" aria-label="${esc(i.text)} löschen" title="Löschen">${icon("trash")}</button>
+    ${ibtn("save", "Speichern", { type: "submit" })}
   </form></li>`;
 }
 function listEditForm(l) {
   return `<form class="row" data-list-form="${l.id}">
     <label class="grow2">Name <input name="name" maxlength="80" required value="${esc(l.name)}"></label>
-    <button class="btn" type="submit">Speichern</button>
-    <button class="btn ghost" type="button" data-list-cancel>Abbrechen</button>
-    <button class="btn danger" type="button" data-list-delete="${l.id}" data-name="${esc(l.name)}">Liste löschen</button>
+    <button class="btn danger icon" type="button" data-list-delete="${l.id}" data-name="${esc(l.name)}" aria-label="Liste ${esc(l.name)} löschen" title="Liste löschen">${icon("trash")}</button>
+    ${ibtn("save", "Speichern", { type: "submit" })}
   </form>`;
 }
 function listBlock(l, items, people) {
@@ -599,7 +615,7 @@ function listBlock(l, items, people) {
   const wishes = its.filter((i) => !isBring(i));
   const head = editingList === l.id ? listEditForm(l)
     : `<h2>${esc(l.name)}</h2>
-      <div class="head-actions"><button type="button" class="btn ghost icon" data-list-edit="${l.id}" aria-label="${esc(l.name)} bearbeiten" title="Bearbeiten">${ICON_EDIT}</button></div>`;
+      <div class="head-actions"><button type="button" class="btn ghost icon" data-list-edit="${l.id}" aria-label="${esc(l.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></div>`;
   const empty = !its.length ? `<p class="muted">${packPerson ? `Keine Einträge von ${esc(whoLabel(packPerson, people))}.` : "Noch keine Einträge."}</p>` : "";
   return `<section class="card" aria-label="Liste ${esc(l.name)}">
     <div class="card-head">${head}</div>
@@ -705,14 +721,14 @@ async function wuensche(view) {
 function partRow(p) {
   if (p.id !== editingPart) {
     return `<li><span class="main">${esc(p.name)}${p.group_name ? `<br><span class="muted">${esc(p.group_name)}</span>` : ""}</span>
-      <button class="btn ghost" data-part-edit="${p.id}" aria-label="${esc(p.name)} bearbeiten">Bearbeiten</button>
-      <button class="btn danger" data-part-del="${p.id}" aria-label="${esc(p.name)} entfernen">✕</button></li>`;
+      <button class="btn ghost icon" data-part-edit="${p.id}" aria-label="${esc(p.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button>
+      <button class="btn danger icon" data-part-del="${p.id}" aria-label="${esc(p.name)} entfernen" title="Entfernen">${icon("trash")}</button></li>`;
   }
   return `<li><form class="row" data-part-form="${p.id}" style="flex:1">
       <label>Name <input name="name" maxlength="80" required value="${esc(p.name)}"></label>
       <label>Gruppe (optional) <input name="group_name" maxlength="80" value="${esc(p.group_name)}"></label>
-      <button class="btn" type="submit">Speichern</button>
-      <button class="btn ghost" type="button" data-part-cancel>Abbrechen</button>
+      ${ibtn("save", "Speichern", { type: "submit" })}
+      ${ibtn("close", "Abbrechen", { cls: "ghost", attrs: 'data-part-cancel' })}
     </form></li>`;
 }
 function refreshPresenceCounts(view) {
@@ -731,7 +747,7 @@ async function anwesenheit(view) {
     <form class="row" id="partForm">
       <label>Name <input name="name" maxlength="80" required placeholder="z. B. Anna oder Familie Müller"></label>
       <label>Gruppe (optional) <input name="group_name" maxlength="80" placeholder="z. B. Anna &amp; Ben"></label>
-      <button class="btn" type="submit">Hinzufügen</button>
+      ${ibtn("add", "Hinzufügen", { type: "submit" })}
     </form>
     <ul class="list" style="margin-top:12px">${people.map(partRow).join("") || '<li class="muted">Noch keine Teilnehmer.</li>'}</ul>
   </section>`;
@@ -800,7 +816,7 @@ async function einstellungen(view) {
   const contact = write
     ? `<form class="row" id="contactForm">
         <label class="grow2">E-Mail für den Export vor der Löschung (optional) <input name="email" type="email" maxlength="254" autocomplete="email" value="${esc(EVENT.contact_email || "")}"></label>
-        <button class="btn" type="submit">Speichern</button>
+        ${ibtn("save", "Speichern", { type: "submit" })}
       </form>
       <p class="muted">${EVENT.has_contact_email ? "Vor der Löschung geht ein Export (JSON) an diese Adresse." : "Ohne Adresse wird die Veranstaltung ohne Export-Mail gelöscht."} Zum Entfernen das Feld leeren und speichern.</p>`
     : `<p class="muted">${EVENT.has_contact_email ? "Für den Export vor der Löschung ist eine Adresse hinterlegt." : "Es ist keine Adresse für einen Export vor der Löschung hinterlegt."}</p>`;
@@ -811,7 +827,7 @@ async function einstellungen(view) {
       <label>Name <input name="name" maxlength="120" required value="${esc(EVENT.name)}"></label>
       <label>Von <input name="date_from" type="date" value="${esc(EVENT.date_from)}"></label>
       <label>Bis <input name="date_to" type="date" value="${esc(EVENT.date_to)}"></label>
-      <button class="btn" type="submit">Speichern</button>
+      ${ibtn("save", "Speichern", { type: "submit" })}
     </form>
     <p class="muted">Der Zeitraum bestimmt die Tage in Essensplan und Anwesenheit. Beide Daten angeben oder beide leer lassen.</p>
   </section>
@@ -1004,6 +1020,12 @@ async function openEvent() {
   await show(current);
 }
 async function start() {
+  $("#brand").onclick = () => {
+    if (!EVENT) return;
+    selectedMeal = null; editingWish = null; editingPart = null; editingList = null; editingShop = null;
+    window.scrollTo({ top: 0 });
+    show(TABS[0][0]);
+  };
   $("#tabs").onclick = (ev) => {
     const b = ev.target.closest("[data-tab]");
     if (b) show(b.dataset.tab);
@@ -1016,6 +1038,11 @@ async function start() {
     return;
   }
   document.addEventListener("click", onDocClick);
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape" || (editingShop === null && editingWish === null && editingList === null)) return;
+    editingShop = editingWish = editingList = null;
+    renderView($("#view")).catch(() => {});
+  });
   setInterval(refreshIfIdle, 20000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshIfIdle(); });
   window.addEventListener("focus", refreshIfIdle);

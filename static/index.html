@@ -3,17 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1d2a44">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d2535" media="(prefers-color-scheme: dark)">
 <title>DER PLAN</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192" media="(prefers-color-scheme: light)">
+<link rel="icon" href="icon-192-dark.png" type="image/png" sizes="192x192" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <h1><img src="icon-192.png" alt="DER PLAN" width="32" height="32"></h1>
-  <span id="who" class="who"></span>
+  <h1><button type="button" id="brand" class="brand" title="Zur Startansicht"><img src="icon.svg" alt="DER PLAN" width="36" height="36"><span id="who" class="who"></span></button></h1>
   <div id="shareSlot"></div>
 </header>
 <nav id="tabs" class="tabs" role="tablist"></nav>

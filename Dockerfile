@@ -8,9 +8,14 @@ LABEL org.opencontainers.image.title="DER PLAN" \
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DB_PATH=/data/app.db PORT=8080
 WORKDIR /app
 # Keine Laufzeit-Abhaengigkeiten (nur Python-Standardbibliothek).
-COPY app ./app
-COPY static ./static
+
+# Benutzer zuerst anlegen, damit die Dateien ihm beim Kopieren zugewiesen werden koennen.
 RUN useradd -u 1000 --create-home appuser && mkdir -p /data && chown -R appuser /data
+
+# --chown verhindert Permission-Fehler, falls Dateien auf dem Host restriktive Rechte (z. B. 600) haben.
+COPY --chown=appuser:appuser app ./app
+COPY --chown=appuser:appuser static ./static
+
 USER appuser
 VOLUME ["/data"]
 EXPOSE 8080

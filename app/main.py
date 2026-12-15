@@ -20,7 +20,7 @@ from urllib.parse import urlparse, unquote
 
 from app import mail, retention, transfer
 from app.costs import balances, settle, participants_json
-from app.db import connect, resolve, new_token, create_event, copy_structure
+from app.db import connect, resolve, new_token, create_event, copy_structure, touch_event, read_link_token, revoke_read_tokens
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 ROUTES = []  # (method, regex, handler, auth, write, body_limit)
@@ -164,9 +164,18 @@ def authorize_create(conn, d):
     return email
 
 
-def finish_create(conn, eid, email):
-    """Erzeugt die Links und sendet sie per Mail. Schlägt der Versand fehl, wird die Veranstaltung wieder gelöscht."""
+def wants_keep(d):
+    """Optional: die Adresse für den Export vor der automatischen Löschung speichern."""
+    return str(d.get("keep_email", "")).strip().lower() in ("1", "true", "on", "yes")
+
+
+def finish_create(conn, eid, email, keep=False):
+    """Erzeugt die Links und sendet sie per Mail. Schlägt der Versand fehl, wird die Veranstaltung wieder gelöscht.
+    Die Adresse wird nur gespeichert, wenn keep gesetzt ist."""
     name = conn.execute("SELECT name FROM events WHERE id = ?", (eid,)).fetchone()["name"]
+    if keep:
+        conn.execute("UPDATE events SET contact_email = ? WHERE id = ?", (email, eid))
+        conn.commit()
     wt, rt = new_token(conn, eid, "write"), new_token(conn, eid, "read")
     base = public_url()
     try:
@@ -198,7 +207,7 @@ def create_event_route(ctx, _):
     eid = create_event(conn, name, df, dt)
     if src:
         copy_structure(conn, src["event_id"], eid)
-    return finish_create(conn, eid, email)
+    return finish_create(conn, eid, email, wants_keep(d))
 
 
 @route("POST", r"/api/import", auth=False, limit=MAX_IMPORT_BODY)
@@ -209,17 +218,25 @@ def import_route(ctx, _):
         eid = transfer.import_event(conn, d.get("data"))
     except transfer.TransferError as e:
         raise ApiError(400, str(e))
-    return finish_create(conn, eid, email)
+    return finish_create(conn, eid, email, wants_keep(d))
 
 
 @route("GET", r"/api/event")
 def event_info(ctx, _):
-    e = ctx["conn"].execute(
-        "SELECT id, name, date_from, date_to, created_at, extended_until FROM events WHERE id = ?", (ctx["eid"],)).fetchone()
-    until = retention.delete_on(e["date_to"], e["created_at"], e["extended_until"])
-    return {"id": e["id"], "name": e["name"], "date_from": e["date_from"], "date_to": e["date_to"],
-            "role": ctx["role"], "delete_on": until.isoformat(),
-            "days_left": (until - datetime.date.today()).days}
+    conn = ctx["conn"]
+    e = conn.execute(
+        "SELECT id, name, date_from, date_to, created_at, last_access, contact_email FROM events WHERE id = ?",
+        (ctx["eid"],)).fetchone()
+    until = retention.delete_on(e["last_access"], e["created_at"])
+    info = {"id": e["id"], "name": e["name"], "date_from": e["date_from"], "date_to": e["date_to"],
+            "role": ctx["role"], "last_access": retention.last_use(e["last_access"], e["created_at"]).isoformat(),
+            "delete_on": until.isoformat(), "days_left": (until - datetime.date.today()).days,
+            "has_contact_email": bool(e["contact_email"])}
+    if ctx["role"] == "write":  # Adresse und Lese-Link sieht nur, wer schreiben darf
+        info["contact_email"] = e["contact_email"]
+        token = read_link_token(conn, ctx["eid"])
+        info["read_url"] = f"{public_url()}/?t={token}" if token else None
+    return info
 
 
 @route("PATCH", r"/api/event", write=True)
@@ -240,20 +257,19 @@ def update_event(ctx, _):
 def share_read_link(ctx, _):
     """Neuer Nur-Lesen-Link. Der bisherige Nur-Lesen-Link wird dabei ungültig (nur einer ist aktiv)."""
     conn, eid = ctx["conn"], ctx["eid"]
-    conn.execute("UPDATE access_tokens SET revoked = 1 WHERE event_id = ? AND role = 'read' AND revoked = 0", (eid,))
+    revoke_read_tokens(conn, eid)
     token = new_token(conn, eid, "read")
     return {"url": f"{public_url()}/?t={token}"}
 
 
-@route("POST", r"/api/event/extend", write=True)
-def extend_event(ctx, _):
-    """Verlängert die Aufbewahrung um zwei Jahre, ab heute oder ab dem bisherigen Löschdatum (je nachdem, was später ist)."""
-    conn, eid = ctx["conn"], ctx["eid"]
-    e = conn.execute("SELECT date_to, created_at, extended_until FROM events WHERE id = ?", (eid,)).fetchone()
-    current = retention.delete_on(e["date_to"], e["created_at"], e["extended_until"])
-    new = retention.extend(current, datetime.date.today())
-    conn.execute("UPDATE events SET extended_until = ? WHERE id = ?", (new.isoformat(), eid))
-    conn.commit()
+@route("PATCH", r"/api/event/contact", write=True)
+def set_contact_email(ctx, _):
+    """Adresse für den Export vor der automatischen Löschung setzen oder (leer) entfernen."""
+    email = str(ctx["body"].get("email", "")).strip()
+    if email and (len(email) > 254 or not EMAIL_RE.match(email)):
+        raise ApiError(400, "Bitte eine gültige E-Mail-Adresse angeben.")
+    ctx["conn"].execute("UPDATE events SET contact_email = ? WHERE id = ?", (email, ctx["eid"]))
+    ctx["conn"].commit()
     return event_info(ctx, None)
 
 
@@ -761,6 +777,7 @@ class Handler(BaseHTTPRequestHandler):
                         if write and info["role"] != "write":
                             raise ApiError(403, "Diese Veranstaltung ist nur zum Lesen freigegeben.")
                         ctx.update(eid=info["event_id"], role=info["role"])
+                        touch_event(self.conn, info["event_id"])
                     result = fn(ctx, match)
                 return self.send_json(200, result)
             except ApiError as e:
@@ -789,10 +806,25 @@ class Handler(BaseHTTPRequestHandler):
 PURGE_EVERY = 6 * 3600  # Sekunden
 
 
+def export_mail_before_delete(conn, ev):
+    """Sendet den JSON-Export an die hinterlegte Adresse. Wirft MailError, wenn der Versand fehlschlägt."""
+    data = transfer.export_event(conn, ev["id"])
+    payload = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", ev["name"]).strip("-") or "veranstaltung"
+    filename = f"der-plan-{slug}-{datetime.date.today().isoformat()}.json"
+    body = (f"Hallo,\n\ndie Veranstaltung „{ev['name']}“ wurde ein Jahr lang nicht aufgerufen "
+            "und wird deshalb jetzt automatisch gelöscht.\n\n"
+            "Im Anhang findest du einen Export aller Angaben (JSON). Auf der Startseite von DER PLAN "
+            f"({public_url()}) lässt sich daraus über „Aus Exportdatei importieren“ eine neue Veranstaltung anlegen.\n\n"
+            "DER PLAN")
+    mail.send(ev["contact_email"], f"DER PLAN: „{ev['name']}“ wird gelöscht (Export im Anhang)", body,
+              attachments=[(filename, payload, "application/json")])
+
+
 def purge_once(conn):
-    """Löscht abgelaufene Veranstaltungen. Läuft unter demselben Lock wie die Anfragen."""
+    """Löscht Veranstaltungen, die ein Jahr lang nicht aufgerufen wurden. Läuft unter demselben Lock wie die Anfragen."""
     with LOCK:
-        n = retention.purge_expired(conn)
+        n = retention.purge_expired(conn, notify=lambda ev: export_mail_before_delete(conn, ev))
     if n:
         print(f"{n} abgelaufene Veranstaltung(en) automatisch gelöscht.", flush=True)
 

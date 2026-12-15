@@ -149,15 +149,8 @@ async function refreshIfIdle() {
 function currentLink() {
   return `${location.origin}${location.pathname}?t=${encodeURIComponent(TOKEN)}`;
 }
-function shareMenu(cls, label) {
-  const write = ROLE === "write";
-  return `<details class="menu share-menu">
-    <summary class="${cls}">${label}</summary>
-    <div class="menu-items">
-      <button type="button" class="menu-item" data-share="current" data-allow-read>${write ? "Bearbeiten-Link anzeigen" : "Lese-Link anzeigen"}</button>
-      ${write ? '<button type="button" class="menu-item" data-share="new-read">Nur-Lesen-Link erstellen</button>' : ""}
-    </div>
-  </details>`;
+function shareButton() {
+  return '<button type="button" class="btn ghost" data-share-open data-allow-read>Teilen</button>';
 }
 async function copyText(text, input) {
   try {
@@ -170,51 +163,71 @@ async function copyText(text, input) {
   input.select();
   try { return document.execCommand("copy"); } catch { return false; }
 }
-function showLinkDialog(title, url, note) {
+function linkBlock(title, url, note) {
+  const native = typeof navigator.share === "function" ? '<button type="button" class="btn ghost" data-native data-allow-read>Teilen …</button>' : "";
+  return `<div class="share-link stack" data-title="${esc(title)}">
+    <label>${esc(title)} <input type="text" readonly value="${esc(url)}" data-allow-read></label>
+    <p class="muted">${esc(note)}</p>
+    <div class="row"><button type="button" class="btn" data-copy data-allow-read>Kopieren</button>${native}</div>
+    <p class="muted" data-status aria-live="polite"></p>
+  </div>`;
+}
+// Beide Links untereinander: im Teilen-Dialog der Kopfzeile und in den Einstellungen (ohne Popup)
+function shareHtml() {
+  const write = ROLE === "write";
+  const readUrl = write ? EVENT.read_url : currentLink();
+  const parts = [];
+  if (write) parts.push(linkBlock("Bearbeiten-Link", currentLink(), "Wer diesen Link hat, kann alles ändern. Nur an Personen weitergeben, die mitplanen sollen."));
+  if (readUrl) parts.push(linkBlock("Lese-Link", readUrl, "Dieser Link zeigt alles, ändert aber nichts."));
+  else parts.push('<div class="share-link stack"><strong>Lese-Link</strong><p class="muted">Dieser Lese-Link wurde in einer älteren Version erzeugt und kann nicht mehr angezeigt werden. Erstelle einen neuen.</p></div>');
+  if (write) {
+    parts.push(`<div class="row"><button type="button" class="btn ghost" data-new-read>${readUrl ? "Neuen Lese-Link erstellen" : "Lese-Link erstellen"}</button></div>
+      <p class="muted">Ein neuer Lese-Link macht den bisherigen ungültig.</p>`);
+  }
+  return parts.join("");
+}
+function renderShare(container) {
+  container.innerHTML = shareHtml();
+  container.querySelectorAll(".share-link").forEach((box) => {
+    const input = box.querySelector("input");
+    if (!input) return;
+    const status = box.querySelector("[data-status]");
+    input.addEventListener("focus", () => input.select());
+    box.querySelector("[data-copy]").onclick = async () => {
+      const ok = await copyText(input.value, input);
+      status.textContent = ok ? "Link kopiert." : "Kopieren ging nicht. Der Link ist markiert, bitte selbst kopieren.";
+    };
+    const native = box.querySelector("[data-native]");
+    if (native) native.onclick = () => navigator.share({ title: EVENT ? EVENT.name : "DER PLAN", url: input.value }).catch(() => {});
+  });
+  const nb = container.querySelector("[data-new-read]");
+  if (nb) nb.onclick = async () => {
+    if (EVENT.read_url && !ask("Ein neuer Lese-Link macht den bisherigen Lese-Link ungültig. Fortfahren?")) return;
+    const r = await quiet(act("POST", "/event/share-link"));
+    if (!r) return;
+    EVENT.read_url = r.url;
+    renderShare(container);
+  };
+}
+async function openShareDialog() {
+  if (ROLE === "write") {  // aktuellen Lese-Link holen, falls ihn jemand anderes inzwischen erneuert hat
+    const fresh = await quiet(api("GET", "/event"));
+    if (fresh) EVENT = fresh;
+  }
   const dlg = document.createElement("dialog");
   dlg.className = "share-dialog";
   dlg.innerHTML = `<form method="dialog" class="stack">
-    <h2>${esc(title)}</h2>
-    <p class="muted">${esc(note)}</p>
-    <label>Link <input type="text" readonly value="${esc(url)}"></label>
-    <p class="muted" data-status aria-live="polite"></p>
-    <div class="row">
-      <button type="button" class="btn" data-copy>Kopieren</button>
-      ${typeof navigator.share === "function" ? '<button type="button" class="btn ghost" data-native>Teilen …</button>' : ""}
-      <button type="submit" class="btn ghost">Schließen</button>
-    </div>
+    <h2>Teilen</h2>
+    <div class="stack" data-share-body></div>
+    <div class="row"><button type="submit" class="btn ghost">Schließen</button></div>
   </form>`;
   document.body.append(dlg);
-  const input = dlg.querySelector("input");
-  const status = dlg.querySelector("[data-status]");
   dlg.addEventListener("close", () => dlg.remove());
-  input.addEventListener("focus", () => input.select());
-  dlg.querySelector("[data-copy]").onclick = async () => {
-    const ok = await copyText(url, input);
-    status.textContent = ok ? "Link kopiert." : "Kopieren ging nicht. Der Link ist markiert, bitte selbst kopieren.";
-  };
-  const native = dlg.querySelector("[data-native]");
-  if (native) native.onclick = () => navigator.share({ title: EVENT ? EVENT.name : "DER PLAN", url }).catch(() => {});
+  renderShare(dlg.querySelector("[data-share-body]"));
   dlg.showModal();
-  input.focus();
 }
-async function onDocClick(ev) {
-  const item = ev.target.closest("[data-share]");
-  if (item) {
-    item.closest("details")?.removeAttribute("open");
-    if (item.dataset.share === "current") {
-      const write = ROLE === "write";
-      showLinkDialog(write ? "Bearbeiten-Link" : "Lese-Link", currentLink(),
-        write ? "Wer diesen Link hat, kann alles ändern. Nur an Personen weitergeben, die mitplanen sollen."
-          : "Dieser Link zeigt alles, ändert aber nichts.");
-    } else if (ask("Ein neuer Nur-Lesen-Link macht den bisherigen Nur-Lesen-Link ungültig. Fortfahren?")) {
-      const r = await quiet(act("POST", "/event/share-link"));
-      if (r) showLinkDialog("Neuer Nur-Lesen-Link", r.url, "Der bisherige Nur-Lesen-Link funktioniert nicht mehr.");
-    }
-    return;
-  }
-  // Aufklappmenüs schließen, wenn man daneben klickt
-  document.querySelectorAll("details.menu[open]").forEach((d) => { if (!d.contains(ev.target)) d.removeAttribute("open"); });
+function onDocClick(ev) {
+  if (ev.target.closest("[data-share-open]")) openShareDialog();
 }
 
 // ---------- Kosten ----------
@@ -476,7 +489,8 @@ async function essen(view) {
     </form>
   </section>
   <section class="card calendar-wrap" aria-label="Essensplan als Kalender">
-    <p class="muted" style="padding:10px 14px 0">Tage untereinander, Mahlzeiten nebeneinander. Tippe ein Gericht an, um Details, Koch und Einkaufsliste zu sehen.</p>
+    <h2 class="cal-title">Essensplan</h2>
+    <p class="muted" style="padding:0 14px">Tage untereinander, Mahlzeiten nebeneinander. Tippe ein Gericht an, um Details, Koch und Einkaufsliste zu sehen.</p>
     <table class="cal">
       <thead><tr><th scope="col">Tag</th>${SLOTS.map(([, v]) => `<th scope="col">${v}</th>`).join("")}</tr></thead>
       <tbody>${days.map((d) => `<tr><th scope="row">${dayLabel(d)}</th>${SLOTS.map(([k]) =>
@@ -528,6 +542,7 @@ function listTabs(lists, items, people) {
     : !mine.length ? `${esc(label)} steht bei keinem Eintrag. Wünsche bleiben für alle sichtbar.`
     : `${esc(label)}: ${mine.filter((i) => i.done).length} von ${mine.length} erledigt. Wünsche bleiben für alle sichtbar.`;
   return `<section class="card list-bar">
+    <h2>Listen</h2>
     <div class="list-bar-row">
       <div class="subtabs" role="tablist" aria-label="Listen">
         ${lists.map((l) => `<button type="button" role="tab" class="subtab" aria-selected="${l.id === activeList}" data-list-tab="${l.id}" data-allow-read>${esc(l.name)} <span class="muted">(${items.filter((i) => i.list_id === l.id).length})</span></button>`).join("")}
@@ -589,10 +604,16 @@ function listBlock(l, items, people) {
   return `<section class="card" aria-label="Liste ${esc(l.name)}">
     <div class="card-head">${head}</div>
     ${addForm(l.id, people)}
-    ${bring.length ? `<h3>Packliste <span class="muted">· wer bringt was</span></h3><ul class="list">${bring.map((i) => itemRow(i, people)).join("")}</ul>` : ""}
-    ${wishes.length ? `<h3>Wünsche <span class="muted">· ohne Person oder Gruppe</span></h3><ul class="list">${wishes.map((i) => itemRow(i, people)).join("")}</ul>` : ""}
     ${empty}
-  </section>`;
+  </section>
+  ${bring.length ? `<section class="card" aria-label="Packliste ${esc(l.name)}">
+    <h2>Packliste <span class="muted">· wer bringt was</span></h2>
+    <ul class="list">${bring.map((i) => itemRow(i, people)).join("")}</ul>
+  </section>` : ""}
+  ${wishes.length ? `<section class="card" aria-label="Wünsche ${esc(l.name)}">
+    <h2>Wünsche <span class="muted">· ohne Person oder Gruppe</span></h2>
+    <ul class="list">${wishes.map((i) => itemRow(i, people)).join("")}</ul>
+  </section>` : ""}`;
 }
 async function wuensche(view) {
   const [lists, items, people] = await Promise.all([api("GET", "/wish-lists"), api("GET", "/wishes"), api("GET", "/participants")]);
@@ -716,7 +737,8 @@ async function anwesenheit(view) {
   </section>`;
   const calendar = `
   <section class="card calendar-wrap" aria-label="Anwesenheit als Kalender">
-    <p class="muted" style="padding:10px 14px 0">Ein Tippen auf ein Feld schaltet die Anwesenheit dieses Tages um.</p>
+    <h2 class="cal-title">Anwesenheit</h2>
+    <p class="muted" style="padding:0 14px">Ein Tippen auf ein Feld schaltet die Anwesenheit dieses Tages um.</p>
     <table class="cal">
       <thead><tr><th scope="col">Teilnehmer</th>${days.map((d) => `<th scope="col">${dayLabel(d)}</th>`).join("")}</tr></thead>
       <tbody>${people.map((p) => `<tr><th scope="row">${esc(p.name)}</th>${days.map((d) => {
@@ -773,9 +795,18 @@ async function anwesenheit(view) {
 
 // ---------- Einstellungen ----------
 async function einstellungen(view) {
+  const write = ROLE === "write";
+  const left = Math.max(0, EVENT.days_left);
+  const contact = write
+    ? `<form class="row" id="contactForm">
+        <label class="grow2">E-Mail für den Export vor der Löschung (optional) <input name="email" type="email" maxlength="254" autocomplete="email" value="${esc(EVENT.contact_email || "")}"></label>
+        <button class="btn" type="submit">Speichern</button>
+      </form>
+      <p class="muted">${EVENT.has_contact_email ? "Vor der Löschung geht ein Export (JSON) an diese Adresse." : "Ohne Adresse wird die Veranstaltung ohne Export-Mail gelöscht."} Zum Entfernen das Feld leeren und speichern.</p>`
+    : `<p class="muted">${EVENT.has_contact_email ? "Für den Export vor der Löschung ist eine Adresse hinterlegt." : "Es ist keine Adresse für einen Export vor der Löschung hinterlegt."}</p>`;
   view.innerHTML = `
   <section class="card">
-    <h2>Veranstaltung</h2>
+    <h2>Name und Zeitraum</h2>
     <form class="row" id="evForm">
       <label>Name <input name="name" maxlength="120" required value="${esc(EVENT.name)}"></label>
       <label>Von <input name="date_from" type="date" value="${esc(EVENT.date_from)}"></label>
@@ -786,16 +817,15 @@ async function einstellungen(view) {
   </section>
   <section class="card">
     <h2>Teilen</h2>
-    <p class="muted">Der Bearbeiten-Link öffnet die Veranstaltung mit vollen Rechten. Der Nur-Lesen-Link zeigt alles, ändert aber nichts. Ein neuer Nur-Lesen-Link macht den bisherigen ungültig.</p>
-    ${shareMenu("btn ghost", "Link teilen …")}
+    <p class="muted">Der Bearbeiten-Link öffnet die Veranstaltung mit vollen Rechten. Der Lese-Link zeigt alles, ändert aber nichts.</p>
+    <div class="stack" id="shareBox"></div>
   </section>
   <section class="card">
-    <h2>Export</h2>
+    <h2>Export und Import</h2>
+    <h3>Export</h3>
     <p class="muted">Eine JSON-Datei mit allen Angaben dieser Veranstaltung. Sie enthält keine Zugangslinks und keine E-Mail-Adresse.</p>
     <button class="btn" type="button" id="exportBtn" data-allow-read>Als Datei exportieren</button>
-  </section>
-  <section class="card">
-    <h2>Import in diese Veranstaltung</h2>
+    <h3>Import in diese Veranstaltung</h3>
     <p class="muted">Ersetzt <strong>alle Daten</strong> dieser Veranstaltung durch den Inhalt einer Exportdatei. Vorher ggf. exportieren, denn das lässt sich nicht rückgängig machen.
       Eine neue Veranstaltung aus einer Datei legt man auf der Startseite an.</p>
     <form class="row" id="importForm">
@@ -804,13 +834,17 @@ async function einstellungen(view) {
     </form>
   </section>
   <section class="card">
+    <h2>Automatische Löschung</h2>
+    <p>Zuletzt aufgerufen am <strong>${fmtDE(EVENT.last_access)}</strong>. Ohne weiteren Aufruf wird die Veranstaltung am <strong>${fmtDE(EVENT.delete_on)}</strong> gelöscht (noch <strong>${left} ${left === 1 ? "Tag" : "Tage"}</strong>).</p>
+    <p class="muted">Jeder Aufruf mit einem Link, auch mit dem Lese-Link, setzt die Frist auf ein Jahr zurück. Auch ein geöffneter Tab zählt als Aufruf.</p>
+    ${contact}
+  </section>
+  <section class="card">
     <h2>Veranstaltung löschen</h2>
-    <p>Wird am <strong>${fmtDE(EVENT.delete_on)}</strong> automatisch gelöscht · noch <strong>${EVENT.days_left} ${EVENT.days_left === 1 ? "Tag" : "Tage"}</strong>.</p>
-    <p class="muted">Veranstaltungen werden zwei Jahre nach ihrem letzten Tag gelöscht. Die Verlängerung schiebt das Datum um zwei Jahre ab heute oder ab dem bisherigen Datum, je nachdem, was später ist.</p>
-    <div class="row"><button class="btn ghost" type="button" id="extendBtn">Um 2 Jahre verlängern</button></div>
     <p class="muted">Löscht die Veranstaltung mit allen Daten und Zugangslinks sofort und endgültig.</p>
     <button class="btn danger" type="button" id="deleteBtn">Veranstaltung löschen</button>
   </section>`;
+  renderShare($("#shareBox"));
 
   $("#evForm").onsubmit = async (ev) => {
     ev.preventDefault();
@@ -821,10 +855,12 @@ async function einstellungen(view) {
       einstellungen(view);
     } catch (e) { /* Hinweis zeigt act() */ }
   };
-  $("#extendBtn").onclick = async () => {
+  const cf = $("#contactForm");
+  if (cf) cf.onsubmit = async (ev) => {
+    ev.preventDefault();
     try {
-      EVENT = await act("POST", "/event/extend");
-      toast("Verlängert");
+      EVENT = await act("PATCH", "/event/contact", formData(ev.target));
+      toast("Gespeichert");
       einstellungen(view);
     } catch (e) { /* Hinweis zeigt act() */ }
   };
@@ -885,7 +921,7 @@ function renderGone() {
 // ---------- Start: Anlegen und Import (Startseite) und Veranstaltung ----------
 function setHeader() {
   $("#who").textContent = EVENT.name + (ROLE === "read" ? " (nur lesen)" : "");
-  $("#shareSlot").innerHTML = shareMenu("btn ghost", "Teilen");
+  $("#shareSlot").innerHTML = shareButton();
 }
 function renderHome() {
   $("#who").textContent = "";
@@ -895,11 +931,13 @@ function renderHome() {
   <div class="grid">
     <section class="card">
       <h2>Neue Veranstaltung</h2>
-      <p class="muted">Die Links werden an deine E-Mail-Adresse gesendet. Sie sind der einzige Zugang zur Veranstaltung. Bitte als Lesezeichen speichern.</p>
+      <p class="muted">Die Links werden an deine E-Mail-Adresse gesendet. Sie sind der einzige Zugang zur Veranstaltung. Bitte als Lesezeichen speichern.
+        Eine Veranstaltung wird automatisch gelöscht, wenn sie ein Jahr lang nicht aufgerufen wird.</p>
       <form class="stack" id="createForm">
         <label>Geheimwort <input name="secret" type="password" required autocomplete="off"></label>
         <label>Name <input name="name" maxlength="120" required placeholder="z. B. DER PLAN Silvester 2027/28"></label>
         <label>Deine E-Mail-Adresse <input name="email" type="email" maxlength="254" required autocomplete="email"></label>
+        <label class="check"><input type="checkbox" name="keep_email"> <span>Adresse speichern: Vor der automatischen Löschung bekomme ich einen Export per E-Mail. Ohne Haken wird die Adresse nach dem Versand nicht gespeichert.</span></label>
         <label>Von <input name="date_from" type="date"></label>
         <label>Bis <input name="date_to" type="date"></label>
         <label>Teilnehmer und Listen übernehmen aus (optional, Link einer bestehenden Veranstaltung) <input name="copy_token" autocomplete="off"></label>
@@ -912,6 +950,7 @@ function renderHome() {
       <form class="stack" id="importForm">
         <label>Geheimwort <input name="secret" type="password" required autocomplete="off"></label>
         <label>Deine E-Mail-Adresse <input name="email" type="email" maxlength="254" required autocomplete="email"></label>
+        <label class="check"><input type="checkbox" name="keep_email"> <span>Adresse speichern: Vor der automatischen Löschung bekomme ich einen Export per E-Mail. Ohne Haken wird die Adresse nach dem Versand nicht gespeichert.</span></label>
         <label>Exportdatei (.json) <input name="file" type="file" accept=".json,application/json" required></label>
         <button class="btn" type="submit">Importieren und Links per E-Mail senden</button>
       </form>
@@ -943,7 +982,7 @@ function renderHome() {
       return toast("Die Datei ist kein gültiges JSON");
     }
     try {
-      const res = await api("POST", "/import", { secret: f.elements.secret.value, email: f.elements.email.value, data });
+      const res = await api("POST", "/import", { secret: f.elements.secret.value, email: f.elements.email.value, keep_email: f.elements.keep_email.checked, data });
       sent(f, res.message);
     } catch (err) {
       toast(err.message);

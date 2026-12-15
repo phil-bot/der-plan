@@ -1,13 +1,15 @@
-"""Automatische Löschung alter Veranstaltungen.
+"""Automatische Löschung nicht mehr genutzter Veranstaltungen.
 
-Regel: Eine Veranstaltung wird gelöscht, sobald ihr letzter Tag zwei Jahre zurückliegt.
-Letzter Tag ist das Bis-Datum. Ohne Bis-Datum gilt das Anlegedatum.
-Der Zeitraum lässt sich verlängern (Spalte extended_until). Das Löschdatum ist dann das spätere der beiden Daten.
+Regel: Eine Veranstaltung wird gelöscht, wenn sie ein Jahr lang nicht aufgerufen wurde.
+Als Aufruf zählt jeder Zugriff mit einem gültigen Link (Bearbeiten oder Lesen). Der Tag des letzten Aufrufs
+steht in events.last_access (höchstens ein Schreibzugriff pro Tag). Fehlt er, gilt das Anlegedatum.
+Ist eine E-Mail-Adresse hinterlegt (optional), geht vor der Löschung ein JSON-Export an sie. Schlägt der Versand
+fehl, wird nicht gelöscht, und der nächste Lauf versucht es erneut. Ohne Adresse wird ohne Mail gelöscht.
 Die Löschung ist endgültig. Es gibt keine Warnmail und keinen Papierkorb.
 """
 import datetime
 
-RETENTION_YEARS = 2
+RETENTION_YEARS = 1
 
 
 def add_years(d, years):
@@ -22,30 +24,39 @@ def parse_day(s):
     return datetime.date.fromisoformat(s) if s else None
 
 
-def event_end(date_to, created_at):
-    """Letzter Tag der Veranstaltung. created_at ist ein SQLite-Zeitstempel wie 2026-12-01 10:00:00."""
-    return parse_day(date_to) or parse_day((created_at or "")[:10]) or datetime.date.today()
+def last_use(last_access, created_at):
+    """Tag des letzten Aufrufs. created_at ist ein SQLite-Zeitstempel wie 2026-12-01 10:00:00."""
+    return parse_day(last_access) or parse_day((created_at or "")[:10]) or datetime.date.today()
 
 
-def delete_on(date_to, created_at, extended_until=""):
+def delete_on(last_access, created_at):
     """Tag, an dem die Veranstaltung gelöscht wird (ab diesem Tag gilt sie als abgelaufen)."""
-    base = add_years(event_end(date_to, created_at), RETENTION_YEARS)
-    ext = parse_day(extended_until)
-    return max(base, ext) if ext else base
+    return add_years(last_use(last_access, created_at), RETENTION_YEARS)
 
 
-def extend(current, today):
-    """Neues Löschdatum: zwei Jahre ab dem späteren von heute und dem bisherigen Löschdatum."""
-    return add_years(max(current, today), RETENTION_YEARS)
-
-
-def purge_expired(conn, today=None):
-    """Löscht alle abgelaufenen Veranstaltungen samt Daten und Zugangslinks. Gibt die Anzahl zurück."""
+def expired(conn, today=None):
+    """Alle abgelaufenen Veranstaltungen als Liste von Zeilen (id, name, contact_email)."""
     today = today or datetime.date.today()
-    expired = [r["id"] for r in conn.execute(
-        "SELECT id, date_to, created_at, extended_until FROM events").fetchall()
-        if today >= delete_on(r["date_to"], r["created_at"], r["extended_until"])]
-    for eid in expired:
-        conn.execute("DELETE FROM events WHERE id = ?", (eid,))
-    conn.commit()
-    return len(expired)
+    return [r for r in conn.execute("SELECT id, name, contact_email, last_access, created_at FROM events").fetchall()
+            if today >= delete_on(r["last_access"], r["created_at"])]
+
+
+def purge_expired(conn, today=None, notify=None):
+    """Löscht abgelaufene Veranstaltungen samt Daten und Zugangslinks. Gibt die Anzahl zurück.
+
+    notify(zeile) sendet den Export an die hinterlegte Adresse und wirft bei einem Fehler eine Ausnahme.
+    Veranstaltungen mit Adresse werden nur gelöscht, wenn der Export gesendet werden konnte."""
+    deleted = 0
+    for ev in expired(conn, today):
+        if ev["contact_email"]:
+            if notify is None:
+                continue
+            try:
+                notify(ev)
+            except Exception as e:  # später erneut versuchen, nichts löschen
+                print(f"Export vor der Löschung von Veranstaltung {ev['id']} fehlgeschlagen: {e}. Neuer Versuch beim nächsten Lauf.", flush=True)
+                continue
+        conn.execute("DELETE FROM events WHERE id = ?", (ev["id"],))
+        conn.commit()
+        deleted += 1
+    return deleted

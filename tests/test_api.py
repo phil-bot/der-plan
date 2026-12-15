@@ -25,7 +25,15 @@ from app import mail, main  # noqa: E402
 from app.db import connect, create_event, new_token  # noqa: E402
 
 SENT = []
-mail.send = lambda to, subject, body: SENT.append(body)  # Mails abfangen statt senden
+MAILS = []
+
+
+def fake_send(to, subject, body, attachments=None):  # Mails abfangen statt senden
+    SENT.append(body)
+    MAILS.append({"to": to, "subject": subject, "body": body, "attachments": attachments or []})
+
+
+mail.send = fake_send
 main.Handler.log_message = lambda *a: None
 
 conn = connect()
@@ -230,6 +238,27 @@ def test_create_requires_secret_and_email():
     assert status == 200 and len(SENT) == 1
 
 
+def test_contact_email_is_stored_only_on_request():
+    def stored(name):
+        return conn.execute("SELECT contact_email FROM events WHERE name = ?", (name,)).fetchone()["contact_email"]
+    assert call("POST", "/events", None, {"secret": "geheim", "name": "Ohne Adresse", "email": "a@b.de"})[0] == 200
+    assert call("POST", "/events", None, {"secret": "geheim", "name": "Mit Adresse", "email": "a@b.de",
+                                          "keep_email": True})[0] == 200
+    assert call("POST", "/events", None, {"secret": "geheim", "name": "Per Formular", "email": "a@b.de",
+                                          "keep_email": "on"})[0] == 200
+    assert stored("Ohne Adresse") == "" and stored("Mit Adresse") == "a@b.de" and stored("Per Formular") == "a@b.de"
+
+
+def test_contact_email_can_be_changed_by_writers_only():
+    info = ok("PATCH", "/event/contact", W, {"email": "x@y.de"})
+    assert info["contact_email"] == "x@y.de" and info["has_contact_email"] is True
+    assert call("PATCH", "/event/contact", W, {"email": "kein-mail"})[0] == 400
+    assert call("PATCH", "/event/contact", R, {"email": "z@y.de"})[0] == 403
+    read_info = ok("GET", "/event", R)
+    assert read_info["has_contact_email"] is True and "contact_email" not in read_info  # Lesende sehen die Adresse nicht
+    assert ok("PATCH", "/event/contact", W, {"email": ""})["has_contact_email"] is False
+
+
 def test_delete_event_removes_access():
     SENT.clear()
     call("POST", "/events", None, {"secret": "geheim", "name": "Weg", "email": "a@b.de"})
@@ -255,53 +284,112 @@ def test_read_link_is_single_and_rotates():
     assert ok("GET", "/event", W)["role"] == "write"       # Bearbeiten-Link bleibt gültig
 
 
+def test_read_link_stays_visible_for_writers():
+    url = ok("POST", "/event/share-link", W)["url"]
+    token = re.findall(r"\?t=([^\s]+)", url)[0]
+    info = ok("GET", "/event", W)
+    assert info["read_url"] == url                              # dauerhaft sichtbar
+    assert "read_url" not in ok("GET", "/event", token)         # Lesende bekommen ihn nicht über die API
+    url2 = ok("POST", "/event/share-link", W)["url"]
+    assert ok("GET", "/event", W)["read_url"] == url2 != url    # immer nur der neueste
+    assert conn.execute("SELECT COUNT(*) FROM access_tokens WHERE role = 'write' AND token_plain != ''").fetchone()[0] == 0
+
+
 def test_retention_rules():
     from datetime import date
     from app import retention as r
-    assert r.add_years(date(2024, 2, 29), 2) == date(2026, 2, 28)          # kein Schaltjahr: 28. Februar
-    assert r.delete_on("2027-01-03", "2026-12-01") == date(2029, 1, 3)     # zwei Jahre nach dem letzten Tag
-    assert r.delete_on("", "2026-12-01 10:00:00") == date(2028, 12, 1)     # ohne Bis-Datum: Anlegedatum
-    assert r.delete_on("2027-01-03", "2026-12-01", "2031-06-30") == date(2031, 6, 30)  # Verlängerung gilt
-    assert r.extend(date(2029, 1, 3), date(2026, 5, 1)) == date(2031, 1, 3)  # von bisherigem Datum aus
-    assert r.extend(date(2029, 1, 3), date(2030, 5, 1)) == date(2032, 5, 1)  # von heute aus, wenn später
+    assert r.add_years(date(2024, 2, 29), 1) == date(2025, 2, 28)             # kein Schaltjahr: 28. Februar
+    assert r.delete_on("2026-03-01", "2025-01-01 10:00:00") == date(2027, 3, 1)   # ein Jahr nach dem letzten Aufruf
+    assert r.delete_on("", "2026-12-01 10:00:00") == date(2027, 12, 1)         # ohne Aufruf-Datum: Anlegedatum
+    assert r.last_use("2026-05-05", "2020-01-01 00:00:00") == date(2026, 5, 5)
 
 
-def test_purge_removes_only_expired():
+def test_purge_removes_only_unused():
+    from datetime import date, timedelta
     from app import retention
+    today = date.today()
     old = create_event(conn, "Alt", "2019-12-28", "2020-01-02")
-    keep = create_event(conn, "Aktuell", "", "")
+    recent = create_event(conn, "Kürzlich", "2019-12-28", "2020-01-02")  # alter Zeitraum, aber kürzlich benutzt
+    fresh = create_event(conn, "Aktuell", "", "")
+    conn.execute("UPDATE events SET last_access = ? WHERE id = ?", ((today - timedelta(days=400)).isoformat(), old))
+    conn.execute("UPDATE events SET last_access = ? WHERE id = ?", ((today - timedelta(days=200)).isoformat(), recent))
+    conn.commit()
     assert retention.purge_expired(conn) >= 1
     ids = {r["id"] for r in conn.execute("SELECT id FROM events").fetchall()}
-    assert old not in ids and keep in ids and EID in ids
+    assert old not in ids and recent in ids and fresh in ids and EID in ids
 
 
-def test_event_reports_delete_date():
-    info = ok("GET", "/event", W)
-    assert info["delete_on"] == "2029-01-03" and isinstance(info["days_left"], int)
-
-
-def test_extend_adds_two_years_and_is_write_only():
+def test_event_reports_last_access_and_delete_date():
     from datetime import date
     from app import retention
-    before = ok("GET", "/event", W)["delete_on"]
-    after = ok("POST", "/event/extend", W)["delete_on"]
-    assert after == retention.extend(date.fromisoformat(before), date.today()).isoformat()
-    assert after > before
-    read_only = new_token(conn, EID, "read")
-    assert call("POST", "/event/extend", read_only)[0] == 403
+    info = ok("GET", "/event", W)
+    assert info["last_access"] == date.today().isoformat()
+    assert info["delete_on"] == retention.add_years(date.today(), 1).isoformat()
+    assert isinstance(info["days_left"], int) and 360 <= info["days_left"] <= 366
+
+
+def test_access_resets_the_clock():
+    from datetime import date, timedelta
+    eid = create_event(conn, "Wird benutzt", "", "")
+    rtoken = new_token(conn, eid, "read")
+    old = (date.today() - timedelta(days=300)).isoformat()
+    conn.execute("UPDATE events SET last_access = ? WHERE id = ?", (old, eid))
+    conn.commit()
+    assert ok("GET", "/event", rtoken)["last_access"] == date.today().isoformat()  # auch Lesen zählt als Aufruf
+    assert conn.execute("SELECT last_access FROM events WHERE id = ?", (eid,)).fetchone()["last_access"] == date.today().isoformat()
+
+
+def test_extend_route_is_gone():
+    assert call("POST", "/event/extend", W)[0] == 404
+
+
+def test_purge_sends_export_first_and_keeps_event_if_mail_fails():
+    from datetime import date, timedelta
+    old_day = (date.today() - timedelta(days=400)).isoformat()
+    eid = create_event(conn, "Export vor Löschung", "", "")
+    conn.execute("UPDATE events SET last_access = ?, contact_email = ? WHERE id = ?", (old_day, "ersteller@example.org", eid))
+    conn.commit()
+    original = mail.send
+    try:
+        def broken(*a, **k):
+            raise mail.MailError("Server weg")
+        mail.send = broken
+        main.purge_once(conn)
+        assert conn.execute("SELECT 1 FROM events WHERE id = ?", (eid,)).fetchone()  # Mail ging nicht: nicht löschen
+        mail.send = original
+        MAILS.clear()
+        main.purge_once(conn)
+    finally:
+        mail.send = original
+    assert not conn.execute("SELECT 1 FROM events WHERE id = ?", (eid,)).fetchone()
+    assert len(MAILS) == 1 and MAILS[0]["to"] == "ersteller@example.org"
+    name, data, mimetype = MAILS[0]["attachments"][0]
+    assert name.endswith(".json") and mimetype == "application/json"
+    assert json.loads(data)["event"]["name"] == "Export vor Löschung"
+
+
+def test_purge_without_address_deletes_without_mail():
+    from datetime import date, timedelta
+    eid = create_event(conn, "Ohne Mail", "", "")
+    conn.execute("UPDATE events SET last_access = ? WHERE id = ?", ((date.today() - timedelta(days=400)).isoformat(), eid))
+    conn.commit()
+    MAILS.clear()
+    main.purge_once(conn)
+    assert not conn.execute("SELECT 1 FROM events WHERE id = ?", (eid,)).fetchone() and not MAILS
+
 
 def test_group_is_bringer_and_cook():
     people = ok("GET", "/participants", W)
-    bjoern = next(p for p in people if p["name"] == "Carla")
+    carla = next(p for p in people if p["name"] == "Carla")
     spiele = next(l for l in ok("GET", "/wish-lists", W) if l["name"] == "Spiele")
     ok("POST", "/wishes", W, {"list_id": spiele["id"], "text": "Gruppenspiel", "participant_id": "",
                               "group_name": "Anna & Ben"})
     w = next(x for x in ok("GET", "/wishes", W) if x["text"] == "Gruppenspiel")
     assert w["kind"] == "bring" and w["group_name"] == "Anna & Ben" and w["participant_id"] is None
     assert any(x.get("group") == "Anna & Ben" for x in ok("GET", "/export", W)["wishes"])  # Export kennt die Gruppe
-    ok("PATCH", f"/wishes/{w['id']}", W, {"participant_id": str(bjoern["id"]), "group_name": ""})
+    ok("PATCH", f"/wishes/{w['id']}", W, {"participant_id": str(carla["id"]), "group_name": ""})
     w = next(x for x in ok("GET", "/wishes", W) if x["text"] == "Gruppenspiel")
-    assert w["participant_id"] == bjoern["id"] and w["group_name"] == ""  # Person statt Gruppe
+    assert w["participant_id"] == carla["id"] and w["group_name"] == ""  # Person statt Gruppe
     ok("PATCH", f"/wishes/{w['id']}", W, {"participant_id": "", "group_name": ""})
     assert next(x for x in ok("GET", "/wishes", W) if x["text"] == "Gruppenspiel")["kind"] == "wish"
     ok("DELETE", f"/wishes/{w['id']}", W)
@@ -309,7 +397,7 @@ def test_group_is_bringer_and_cook():
                              "cook_id": "", "cook_group": "Anna & Ben"})
     meal = next(m for m in ok("GET", "/meals", W) if m["description"] == "Gruppenessen")
     assert meal["cook_name"] == "Anna & Ben" and meal["cook_group"] == "Anna & Ben"
-    ok("PATCH", f"/meals/{meal['id']}", W, {"cook_id": str(bjoern["id"]), "cook_group": ""})
+    ok("PATCH", f"/meals/{meal['id']}", W, {"cook_id": str(carla["id"]), "cook_group": ""})
     meal = next(m for m in ok("GET", "/meals", W) if m["description"] == "Gruppenessen")
     assert meal["cook_name"] == "Carla" and meal["cook_group"] == ""
     ok("PATCH", f"/meals/{meal['id']}", W, {"cook_id": "", "cook_group": "Anna & Ben"})

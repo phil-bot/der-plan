@@ -1,6 +1,8 @@
 """SQLite-Datenbank. Jede Veranstaltung ist ein eigener Datenbereich (event_id).
 
-Zugang nur über den Magic-Link (Token). Gespeichert wird nur der SHA-256-Hash.
+Zugang nur über den Magic-Link (Token). Gespeichert wird der SHA-256-Hash.
+Beim Nur-Lesen-Link zusätzlich der Klartext, damit er in den Einstellungen dauerhaft angezeigt werden kann.
+Der Bearbeiten-Link wird nie im Klartext gespeichert.
 Bestehende Datenbanken aus älteren Versionen werden beim Start automatisch übernommen.
 """
 import datetime
@@ -20,13 +22,15 @@ CREATE TABLE IF NOT EXISTS events (
     date_from TEXT NOT NULL DEFAULT '',
     date_to TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    extended_until TEXT NOT NULL DEFAULT ''
+    last_access TEXT NOT NULL DEFAULT (date('now')),
+    contact_email TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS access_tokens (
     id INTEGER PRIMARY KEY,
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
     role TEXT NOT NULL CHECK (role IN ('write','read')),
     token_hash TEXT NOT NULL UNIQUE,
+    token_plain TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     revoked INTEGER NOT NULL DEFAULT 0
 );
@@ -177,8 +181,13 @@ def _additive(conn):
         conn.execute("ALTER TABLE meals ADD COLUMN cook_group TEXT NOT NULL DEFAULT ''")
     if "group_name" not in _columns(conn, "wishes"):
         conn.execute("ALTER TABLE wishes ADD COLUMN group_name TEXT NOT NULL DEFAULT ''")
-    if "extended_until" not in _columns(conn, "events"):
-        conn.execute("ALTER TABLE events ADD COLUMN extended_until TEXT NOT NULL DEFAULT ''")
+    if "last_access" not in _columns(conn, "events"):
+        conn.execute("ALTER TABLE events ADD COLUMN last_access TEXT NOT NULL DEFAULT ''")
+        conn.execute("UPDATE events SET last_access = date('now')")  # bestehende Veranstaltungen starten mit heute
+    if "contact_email" not in _columns(conn, "events"):
+        conn.execute("ALTER TABLE events ADD COLUMN contact_email TEXT NOT NULL DEFAULT ''")
+    if "token_plain" not in _columns(conn, "access_tokens"):
+        conn.execute("ALTER TABLE access_tokens ADD COLUMN token_plain TEXT NOT NULL DEFAULT ''")
     if "kind" not in _columns(conn, "wishes"):
         conn.execute("ALTER TABLE wishes ADD COLUMN kind TEXT NOT NULL DEFAULT 'bring'")
     conn.execute("UPDATE cost_categories SET presence_mode = 'none' WHERE presence_mode = 'expense_day'")
@@ -197,10 +206,12 @@ def hash_token(token):
 
 
 def new_token(conn, event_id, role):
-    """Erzeugt einen Zugangs-Token. Der Klartext wird nur an die Mail übergeben, nie in der API."""
+    """Erzeugt einen Zugangs-Token. Der Bearbeiten-Token wird nur an die Mail übergeben.
+    Der Nur-Lesen-Token wird zusätzlich im Klartext gespeichert, damit er dauerhaft angezeigt werden kann."""
     token = secrets.token_urlsafe(24)
-    conn.execute("INSERT INTO access_tokens (event_id, role, token_hash) VALUES (?, ?, ?)",
-                 (event_id, role, hash_token(token)))
+    plain = token if role == "read" else ""
+    conn.execute("INSERT INTO access_tokens (event_id, role, token_hash, token_plain) VALUES (?, ?, ?, ?)",
+                 (event_id, role, hash_token(token), plain))
     conn.commit()
     return token
 
@@ -213,6 +224,26 @@ def resolve(conn, token):
         "SELECT t.event_id, t.role, e.name FROM access_tokens t JOIN events e ON e.id = t.event_id "
         "WHERE t.token_hash = ? AND t.revoked = 0", (hash_token(token),)).fetchone()
     return dict(row) if row else None
+
+
+def touch_event(conn, eid, today=None):
+    """Merkt den Tag des letzten Aufrufs. Höchstens ein Schreibzugriff pro Tag und Veranstaltung."""
+    day = (today or datetime.date.today()).isoformat()
+    cur = conn.execute("UPDATE events SET last_access = ? WHERE id = ? AND last_access < ?", (day, eid, day))
+    if cur.rowcount:
+        conn.commit()
+
+
+def read_link_token(conn, eid):
+    """Klartext des aktiven Nur-Lesen-Tokens oder None (z. B. bei Links aus älteren Versionen)."""
+    row = conn.execute(
+        "SELECT token_plain FROM access_tokens WHERE event_id = ? AND role = 'read' AND revoked = 0 "
+        "AND token_plain != '' ORDER BY id DESC LIMIT 1", (eid,)).fetchone()
+    return row["token_plain"] if row else None
+
+
+def revoke_read_tokens(conn, eid):
+    conn.execute("UPDATE access_tokens SET revoked = 1, token_plain = '' WHERE event_id = ? AND role = 'read' AND revoked = 0", (eid,))
 
 
 def create_event(conn, name, date_from="", date_to=""):

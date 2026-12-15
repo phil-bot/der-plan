@@ -18,10 +18,13 @@ def configured():
     return bool(os.environ.get("SMTP_HOST")) or os.environ.get("MAIL_MODE") == "log"
 
 
-def send(to, subject, body):
+def send(to, subject, body, attachments=None):
+    """attachments: Liste aus (Dateiname, Bytes, MIME-Typ), z. B. ("export.json", b"...", "application/json")."""
+    attachments = attachments or []
     if not os.environ.get("SMTP_HOST"):
         if os.environ.get("MAIL_MODE") == "log":
-            print(f"[MAIL-LOG] an {to}: {subject}\n{body}\n", flush=True)
+            files = "".join(f"\n[Anhang: {n}, {len(d)} Bytes]" for n, d, _ in attachments)
+            print(f"[MAIL-LOG] an {to}: {subject}\n{body}{files}\n", flush=True)
             return
         raise MailError("SMTP nicht konfiguriert")
     host = os.environ["SMTP_HOST"]
@@ -31,6 +34,9 @@ def send(to, subject, body):
     msg["From"] = os.environ.get("SMTP_FROM", "")
     msg["To"] = to
     msg.set_content(body)
+    for filename, data, mimetype in attachments:
+        maintype, _, subtype = mimetype.partition("/")
+        msg.add_attachment(data, maintype=maintype, subtype=subtype or "octet-stream", filename=filename)
     try:
         ctx = ssl.create_default_context()
         if port == 465:

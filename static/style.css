@@ -39,6 +39,10 @@ label { display:flex; flex-direction:column; font-size:.85rem; color:var(--muted
 label.narrow { flex:0 1 160px; }
 label.mini { flex:0 1 130px; }
 label.grow2 { flex:1 1 220px; }
+/* In Spalten-Layouts ist flex-basis die Höhe: dort keine Mindesthöhe, sonst entsteht eine große Lücke unter jedem Feld */
+.stack > label { flex:0 0 auto; }
+label.check { flex-direction:row; align-items:flex-start; gap:8px; color:var(--ink); font-size:.9rem; flex:0 0 auto; }
+label.check input { margin-top:2px; }
 input, select, textarea { font:inherit; font-size:.9rem; padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); min-width:0; }
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select { min-height:36px; line-height:1.3; }
 input[type="checkbox"] { width:18px; height:18px; margin:0; flex:0 0 auto; accent-color:var(--accent); }
@@ -52,16 +56,8 @@ input[type="checkbox"] { width:18px; height:18px; margin:0; flex:0 0 auto; accen
 .btn:disabled { opacity:.5; cursor:default; }
 button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, .tabs button:focus-visible { outline:3px solid #f0b429; outline-offset:2px; }
 
-/* Aufklappmenü (Optionen, Teilen) */
-.menu { position:relative; display:inline-block; }
-.menu > summary { list-style:none; }
-.menu > summary::-webkit-details-marker { display:none; }
-.menu-items { position:absolute; right:0; top:calc(100% + 4px); z-index:30; min-width:220px; display:flex; flex-direction:column; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.14); }
-.menu-item { font:inherit; font-size:.9rem; text-align:left; padding:8px 10px; border:0; border-radius:6px; background:none; color:var(--ink); cursor:pointer; white-space:nowrap; }
-.menu-item:hover, .menu-item:focus-visible { background:var(--bg); }
-.menu-item.danger { color:var(--danger); }
-.menu-item:disabled { opacity:.5; cursor:default; }
-dialog.share-dialog { width:min(92vw,460px); padding:16px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); }
+/* Teilen-Dialog */
+dialog.share-dialog { width:min(92vw,460px); max-height:90vh; overflow:auto; padding:16px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); }
 dialog.share-dialog::backdrop { background:rgba(0,0,0,.4); }
 
 /* Listen */
@@ -111,6 +107,8 @@ tfoot th, tfoot td { font-weight:600; }
 
 /* Allgemein */
 .muted { color:var(--muted); font-size:.9rem; }
+.share-link p { margin:0; }
+.cal-title { padding:12px 14px 0; margin:0 0 .3rem; }
 .checks { display:flex; flex-wrap:wrap; gap:6px 14px; }
 .checks label { flex-direction:row; align-items:center; color:var(--ink); font-size:.95rem; flex:0 0 auto; }
 .amt { font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -120,4 +118,6 @@ tfoot th, tfoot td { font-weight:600; }
 .error { color:var(--danger); }
 .badge { font-size:.8rem; }
 a.btn { display:inline-flex; }
+/* Mobilgeräte: Eingabefelder mit mindestens 16 px, sonst zoomt iOS beim Antippen hinein */
+@media (pointer:coarse), (max-width:760px) { input, select, textarea { font-size:16px; } }
 @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }

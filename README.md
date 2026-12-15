@@ -41,9 +41,13 @@ Beim ersten Start ist die Datenbank leer. Eine Veranstaltung legt man auf der St
   Exportdatei importiert. Die Mail enthält den Bearbeiten-Link und einen Nur-Lesen-Link.
 - Der Link enthält einen zufälligen Token (`?t=...`). Der Token bleibt in der Adresszeile.
 - Es gibt keine Übersicht, Liste oder Suche von Veranstaltungen. Ohne Link gibt es keinen Zugang.
-- Gespeichert wird nur der SHA-256-Hash des Tokens. Die E-Mail-Adresse wird nach dem Versand nicht gespeichert.
-- **Bearbeiten-Link:** volle Rechte. Wer ihn hat, kann alles ändern und im Teilen-Menü weitere Links erzeugen.
-- **Nur-Lesen-Link:** zeigt alles, ändert aber nichts. Es gibt immer höchstens einen aktiven Nur-Lesen-Link.
+- Der Bearbeiten-Link wird nur als SHA-256-Hash gespeichert. Den Nur-Lesen-Link speichert die App zusätzlich im Klartext,
+  damit er in den Einstellungen und im Teilen-Dialog jederzeit wieder angezeigt werden kann.
+- Die E-Mail-Adresse wird nur gespeichert, wenn man beim Anlegen „Adresse speichern“ ankreuzt. Sie dient allein dem Export
+  vor der automatischen Löschung (siehe unten) und wird mit der Veranstaltung gelöscht. Sie lässt sich in den Einstellungen ändern oder entfernen.
+- **Bearbeiten-Link:** volle Rechte. Wer ihn hat, kann alles ändern und einen neuen Nur-Lesen-Link erzeugen.
+- **Nur-Lesen-Link:** zeigt alles, ändert aber nichts. Er hat kein Ablaufdatum und gilt, bis ein neuer Nur-Lesen-Link erstellt
+  oder die Veranstaltung gelöscht wird. Es gibt immer höchstens einen aktiven Nur-Lesen-Link.
 - Neue Veranstaltungen sind nur mit Geheimwort (CREATE_SECRET) möglich. Falsche Eingaben werden verzögert.
   MAX_EVENTS_PER_DAY begrenzt die Anzahl pro Tag.
 
@@ -55,13 +59,15 @@ im Klartext in den Logs. Nur für Tests verwenden.
 
 ## Teilen
 
-Im Kopf der App und unter Einstellungen gibt es das Menü **Teilen**:
+Die Schaltfläche **Teilen** in der Kopfzeile öffnet einen Dialog, unter Einstellungen steht dasselbe in der Karte **Teilen**
+ohne Dialog. In beiden Fällen stehen die Links einfach untereinander:
 
-- **Bearbeiten-Link anzeigen** (bzw. **Lese-Link anzeigen** für Nur-Lesende): zeigt den Link der aktuellen Sitzung in einem Dialog.
-- **Nur-Lesen-Link erstellen** (nur Bearbeiten-Berechtigte): erzeugt einen neuen Nur-Lesen-Link. Der bisherige
-  Nur-Lesen-Link ist danach ungültig, auch der aus der ursprünglichen Mail.
+- **Bearbeiten-Link** (nur mit Bearbeiten-Berechtigung): der Link der aktuellen Sitzung.
+- **Lese-Link:** dauerhaft sichtbar, auch für Nur-Lesende (dort ist es ihr eigener Link).
+- **Neuen Lese-Link erstellen** (nur Bearbeiten-Berechtigte): Der bisherige Lese-Link ist danach ungültig, auch der aus der
+  ursprünglichen Mail.
 
-Der Dialog hat einen Kopieren-Knopf. Auf Geräten mit Teilen-Funktion gibt es zusätzlich „Teilen …“.
+Jeder Link hat einen Kopieren-Knopf. Auf Geräten mit Teilen-Funktion gibt es zusätzlich „Teilen …“.
 Ohne sichere Verbindung (http im Heimnetz) kann der Browser nicht automatisch kopieren. Dann ist der Link markiert, und man kopiert ihn selbst.
 
 Die Zugangslinks sind damit nicht mehr nur per Mail erreichbar. Den Bearbeiten-Link sollte deshalb nur bekommen, wer mitplanen darf.
@@ -69,13 +75,15 @@ Die Zugangslinks sind damit nicht mehr nur per Mail erreichbar. Den Bearbeiten-L
 ## Aktualisierung
 
 Die Ansicht lädt sich alle 20 Sekunden neu, beim Zurückkehren in den Tab und beim Fokus auf das Fenster.
-Eine Ansicht wird nicht ersetzt, solange jemand etwas eintippt, ein Menü offen ist oder ein Dialog offen ist.
+Eine Ansicht wird nicht ersetzt, solange jemand etwas eintippt oder ein Dialog offen ist.
 
 ## Export und Import
 
-- **Export** (Einstellungen, auch mit Lese-Link): JSON-Datei mit allen Angaben der Veranstaltung.
+Unter Einstellungen stehen Export und Import gemeinsam in einer Karte.
+
+- **Export** (auch mit Lese-Link): JSON-Datei mit allen Angaben der Veranstaltung.
   Die Datei enthält **keine Zugangslinks und keine E-Mail-Adresse**.
-- **Import in diese Veranstaltung** (Einstellungen, mit Bearbeiten-Link): ersetzt alle Daten dieser Veranstaltung.
+- **Import in diese Veranstaltung** (mit Bearbeiten-Link): ersetzt alle Daten dieser Veranstaltung.
   Keine Mail nötig. Vorher exportieren, das lässt sich nicht rückgängig machen.
 - **Import als neue Veranstaltung** (Startseite): Geheimwort und E-Mail-Adresse nötig, die Links gehen per Mail.
 - Ein Import ist alles oder nichts: Bei Fehlern (z. B. Datum außerhalb des Zeitraums) wird nichts geändert,
@@ -87,13 +95,18 @@ Unter Einstellungen. Löscht Daten und Zugangslinks endgültig.
 
 ### Automatische Löschung
 
-- Eine Veranstaltung wird **zwei Jahre nach ihrem letzten Tag** automatisch gelöscht.
-  Letzter Tag ist das Bis-Datum. Ohne Bis-Datum gilt das Anlegedatum.
-- Unter Einstellungen steht das Löschdatum und die Restzeit in Tagen.
-- „Um 2 Jahre verlängern“ (nur mit Bearbeiten-Link) schiebt das Datum um zwei Jahre ab heute oder ab dem bisherigen
-  Löschdatum, je nachdem, was später liegt.
+- Eine Veranstaltung wird gelöscht, wenn sie **ein Jahr lang nicht aufgerufen** wurde.
+- Als Aufruf zählt jeder Zugriff mit einem gültigen Link, auch mit dem Lese-Link. Auch ein geöffneter Tab zählt, weil er sich
+  alle 20 Sekunden aktualisiert. Gespeichert wird der Tag des letzten Aufrufs (höchstens ein Schreibzugriff pro Tag).
+- Unter Einstellungen steht der Tag des letzten Aufrufs, das Löschdatum und die Restzeit in Tagen. Eine Verlängerung ist nicht
+  nötig: Jeder Aufruf setzt die Frist auf ein Jahr zurück.
+- **Export vor der Löschung:** Ist eine E-Mail-Adresse hinterlegt (beim Anlegen „Adresse speichern“ oder später unter
+  Einstellungen), geht vor der Löschung ein JSON-Export als Anhang an sie. Die Löschung erfolgt erst, wenn die Mail gesendet
+  werden konnte. Sonst versucht der Server es beim nächsten Lauf erneut. Ohne Adresse wird ohne Mail gelöscht.
 - Der Server prüft beim Start und danach alle 6 Stunden. Die Löschung ist endgültig, es gibt keine Warnmail und keinen Papierkorb.
-- Wer eine Veranstaltung länger braucht, sollte rechtzeitig eine Exportdatei sichern.
+- Beim Update starten bestehende Veranstaltungen mit dem Update-Tag als letztem Aufruf. Es wird nichts sofort gelöscht.
+  Bestehende Veranstaltungen haben keine gespeicherte Adresse. Sie lässt sich unter Einstellungen nachtragen.
+- Lese-Links aus älteren Versionen (nur als Hash gespeichert) können nicht angezeigt werden. Unter Einstellungen erstellt man einen neuen.
 
 ## Teilnehmer
 
@@ -139,6 +152,8 @@ Bedienung:
 
 - Oben in der Liste steht immer das Formular „Text“ und „Wer bringt es mit?“ zum Hinzufügen. Ist im Filter eine Person gewählt,
   ist sie vorausgewählt.
+- Darunter stehen zwei getrennte Karten: **Packliste** (wer bringt was) und darunter **Wünsche** (ohne Person oder Gruppe).
+  Eine Karte erscheint nur, wenn sie Einträge hat.
 - Je Eintrag gibt es nur ein Stift-Symbol. Es öffnet das Bearbeiten (Text, Person, Speichern, Abbrechen, Löschen).
 - Der Stift neben dem Listennamen benennt die Liste um. Dort steht auch „Liste löschen“. Die Einträge gehen dabei mit verloren.
 
@@ -175,8 +190,10 @@ Die Ausgabe enthält Links. Nur im Terminal des Betreibers verwenden.
 
 ## Bekannte Grenzen
 
-- Ein Link, der verloren geht, lässt sich über das Teilen-Menü mit dem Bearbeiten-Link ersetzen (Nur-Lesen) oder
-  über die Kommandozeile (`token`). Wer den Bearbeiten-Link verloren hat, braucht den Betreiber oder eine Exportdatei.
+- Der Lese-Link lässt sich jederzeit in den Einstellungen wieder anzeigen oder ersetzen. Der Bearbeiten-Link wird nur als Hash
+  gespeichert und lässt sich nicht wieder anzeigen. Wer ihn verloren hat, braucht den Betreiber (`token` auf der Kommandozeile)
+  oder eine Exportdatei.
+- Ohne Aufruf über ein Jahr wird eine Veranstaltung gelöscht. Wer sie behalten will, ruft sie vorher einmal auf.
 - Keine Benutzerkonten. Wer einen Bearbeiten-Link hat, hat volle Rechte.
 - Die Aktualisierung ist ein Abfragen im Abstand von 20 Sekunden, kein Echtzeit-Abgleich.
 

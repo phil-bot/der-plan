@@ -85,7 +85,7 @@ def test_no_seed_data():
     assert ok("GET", "/costs", W)["categories"] == []
     assert ok("GET", "/shopping", W) == []
     assert ok("GET", "/meals", W) == []
-    assert [l["name"] for l in ok("GET", "/wish-lists", W)] == ["Mitbringsel", "Wünsche", "Spiele"]
+    assert [l["name"] for l in ok("GET", "/wish-lists", W)] == ["Mitbringsel", "Spiele"]
     # Keine Beispieldaten im Code: kein Seed-Modul und keine Beispiel-Datei
     root = Path(__file__).resolve().parent.parent
     assert not (root / "app" / "seed.py").exists() and not (root / "seed").exists()
@@ -247,11 +247,12 @@ def test_export_import_roundtrip_and_replace():
     assert call("POST", "/event/import", R, {"data": original})[0] == 403
 
 
-def test_expense_day_in_old_export_maps_to_none():
+def test_expense_day_in_export_is_rejected():
+    before = ok("GET", "/costs", W)["categories"]
     data = ok("GET", "/export", W)
     data["categories"][0]["presence_mode"] = "expense_day"
-    ok("POST", "/event/import", W, {"data": data})
-    assert ok("GET", "/costs", W)["categories"][0]["presence_mode"] == "none"
+    assert call("POST", "/event/import", W, {"data": data})[0] == 400
+    assert ok("GET", "/costs", W)["categories"] == before  # Fehler ändert nichts
 
 
 def test_create_requires_secret_and_email():

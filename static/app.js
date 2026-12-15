@@ -724,7 +724,7 @@ async function essen(view) {
       <label class="mini">Mahlzeit <select name="slot">${SLOTS.map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
       <label class="mini">Wer kocht? <select name="who">${whoOptions(people, null, "–")}</select></label>
       <label class="grow2">Gericht <input name="description" maxlength="300" required></label>
-      <label class="grow2">Link (https://) <input name="link" type="url" maxlength="500"></label>
+      <label class="mini">Link (https://) <input name="link" type="url" maxlength="500"></label>
       ${ibtn("add", "Hinzufügen", { type: "submit" })}
     </form>
   </section>
@@ -801,38 +801,31 @@ async function essen(view) {
 // ---------- Listen (ein Unterreiter je Liste, Packliste und Wünsche) ----------
 const NO_PERSON = "– niemand (Wunsch)";
 function listTabs(lists, items, people) {
-  const mine = packPerson ? items.filter((i) => wishKey(i) === packPerson) : [];
-  const label = packPerson ? whoLabel(packPerson, people) : "";
-  const hint = !packPerson
-    ? "Wähle eine Person oder Gruppe, um nur ihre Packliste zu sehen. Wünsche bleiben für alle sichtbar."
-    : !mine.length
-      ? `${esc(label)} steht bei keinem Eintrag. Wünsche bleiben für alle sichtbar.`
-      : `${esc(label)}: ${mine.filter((i) => i.done).length} von ${mine.length} erledigt. Wünsche bleiben für alle sichtbar.`;
   return `<section class="card list-bar">
-    <h2>Listen</h2>
-    <div class="list-bar-row">
-      <div class="subtabs" role="tablist" aria-label="Listen">
-        ${lists.map((l) => `<button type="button" role="tab" class="subtab" aria-selected="${l.id === activeList}" data-list-tab="${l.id}" data-allow-read>${esc(l.name)} <span class="muted">(${items.filter((i) => i.list_id === l.id).length})</span></button>`).join("")}
-        <button type="button" class="btn icon" id="listPlus" aria-expanded="${listFormOpen}" aria-label="Neue Liste anlegen" title="Neue Liste">${icon("add")}</button>
-      </div>
-      <label class="narrow">Filter: Wer bringt es mit? <select id="packPerson" data-allow-read>${whoOptions(people, packPerson, "Alle")}</select></label>
-    </div>
-    ${
-      listFormOpen
-        ? `<form class="row add-row" id="listForm">
-      <label class="grow2">Name der Liste <input name="name" maxlength="80" required placeholder="z. B. Spiele"></label>
-      ${ibtn("add", "Anlegen", { type: "submit" })}
+  <div class="card-head">
+  <h2>Listen</h2>
+  <div class="head-actions"><button type="button" class="btn icon" id="listPlus" aria-expanded="${listFormOpen}" aria-label="Neue Liste anlegen" title="Neue Liste">${icon("add")}</button></div>
+  </div>
+  <div class="list-bar-row">
+  <div class="subtabs" role="tablist" aria-label="Listen">
+  ${lists.map((l) => `<button type="button" role="tab" class="subtab" aria-selected="${l.id === activeList}" data-list-tab="${l.id}" data-allow-read>${esc(l.name)} <span class="muted">(${items.filter((i) => i.list_id === l.id).length})</span></button>`).join("")}
+  </div>
+  </div>
+  ${
+    listFormOpen
+      ? `<form class="row add-row" id="listForm">
+    <label class="grow2">Name der Liste <input name="name" maxlength="80" required placeholder="z. B. Spiele"></label>
+    ${ibtn("add", "Anlegen", { type: "submit" })}
     </form>`
-        : ""
-    }
-    <p class="muted">${hint} Einträge mit einer Person oder Gruppe stehen auf der Packliste und bekommen einen Haken. Ohne Angabe sind sie Wünsche.</p>
+      : ""
+  }
   </section>`;
 }
 function addForm(listId, people) {
   return `<form class="row add-row" data-add-form="${listId}">
-    <label class="grow2">Text <input name="text" maxlength="200" required></label>
-    <label class="narrow">Wer bringt es mit? <select name="who">${whoOptions(people, packPerson, NO_PERSON)}</select></label>
-    ${ibtn("add", "Hinzufügen", { type: "submit" })}
+  <label class="grow2">Text <input name="text" maxlength="200" required></label>
+  <label class="narrow">Wer bringt es mit? <select name="who">${whoOptions(people, packPerson, NO_PERSON)}</select></label>
+  ${ibtn("add", "Hinzufügen", { type: "submit" })}
   </form>`;
 }
 function itemRow(i, people) {
@@ -845,57 +838,58 @@ function itemRow(i, people) {
     ? `<br><span class="muted">Bringt: ${esc(i.group_name || i.participant_group || i.participant_name)}</span>`
     : "";
   return `<li class="${i.done ? "done" : ""}">
-    ${check}
-    <span class="main">${esc(i.text)}${who}</span>
-    <span class="item-actions"><button type="button" class="btn ghost icon" data-wish-edit="${i.id}" aria-label="${esc(i.text)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></span>
+  ${check}
+  <span class="main">${esc(i.text)}${who}</span>
+  <span class="item-actions"><button type="button" class="btn ghost icon" data-wish-edit="${i.id}" aria-label="${esc(i.text)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></span>
   </li>`;
 }
 function wishEdit(i, people) {
   return `<li class="editing"><form class="row" data-wish-form="${i.id}">
-    <label class="grow2">Text <input name="text" maxlength="200" required value="${esc(i.text)}"></label>
-    <label class="narrow">Wer bringt es mit? <select name="who">${whoOptions(people, wishKey(i), NO_PERSON)}</select></label>
-    <button class="btn danger icon" type="button" data-wish-delete="${i.id}" data-name="${esc(i.text)}" aria-label="${esc(i.text)} löschen" title="Löschen">${icon("trash")}</button>
-    ${ibtn("save", "Speichern", { type: "submit" })}
+  <label class="grow2">Text <input name="text" maxlength="200" required value="${esc(i.text)}"></label>
+  <label class="narrow">Wer bringt es mit? <select name="who">${whoOptions(people, wishKey(i), NO_PERSON)}</select></label>
+  <button class="btn danger icon" type="button" data-wish-delete="${i.id}" data-name="${esc(i.text)}" aria-label="${esc(i.text)} löschen" title="Löschen">${icon("trash")}</button>
+  ${ibtn("save", "Speichern", { type: "submit" })}
   </form></li>`;
 }
 function listEditForm(l) {
   return `<form class="row" data-list-form="${l.id}">
-    <label class="grow2">Name <input name="name" maxlength="80" required value="${esc(l.name)}"></label>
-    <button class="btn danger icon" type="button" data-list-delete="${l.id}" data-name="${esc(l.name)}" aria-label="Liste ${esc(l.name)} löschen" title="Liste löschen">${icon("trash")}</button>
-    ${ibtn("save", "Speichern", { type: "submit" })}
+  <label class="grow2">Name <input name="name" maxlength="80" required value="${esc(l.name)}"></label>
+  <button class="btn danger icon" type="button" data-list-delete="${l.id}" data-name="${esc(l.name)}" aria-label="Liste ${esc(l.name)} löschen" title="Liste löschen">${icon("trash")}</button>
+  ${ibtn("save", "Speichern", { type: "submit" })}
   </form>`;
 }
 function listBlock(l, items, people) {
   const its = items.filter((i) => i.list_id === l.id);
   const bring = its.filter((i) => isBring(i)).sort((a, b) => a.done - b.done);
   const wishes = its.filter((i) => !isBring(i));
+  const mine = packPerson ? its.filter((i) => wishKey(i) === packPerson) : [];
+  const label = packPerson ? whoLabel(packPerson, people) : "";
+  const hint = !packPerson
+    ? ``
+    : `<p class="muted">Filter ${esc(label)}: ${mine.filter((i) => i.done).length} von ${mine.length} erledigt.</p>`;
   const head =
     editingList === l.id
       ? listEditForm(l)
       : `<h2>${esc(l.name)}</h2>
-      <div class="head-actions"><button type="button" class="btn ghost icon" data-list-edit="${l.id}" aria-label="${esc(l.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></div>`;
-  const empty = !its.length
-    ? `<p class="muted">${packPerson ? `Keine Einträge von ${esc(whoLabel(packPerson, people))}.` : "Noch keine Einträge."}</p>`
-    : "";
+  <div class="head-actions">
+  <span class="muted">Filter: </span><select id="packPerson" title="Filter: Wer bringt es mit?" data-allow-read>${whoOptions(people, packPerson, "Alle")}</select>
+  <button type="button" class="btn ghost icon" data-list-edit="${l.id}" aria-label="${esc(l.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button>
+  </div>`;
   return `<section class="card" aria-label="Liste ${esc(l.name)}">
-    <div class="card-head">${head}</div>
-    ${addForm(l.id, people)}
-    ${empty}
-  </section>
+  <div class="card-head">${head}</div>
+  ${addForm(l.id, people)}
   ${
     bring.length
-      ? `<section class="card" aria-label="Packliste ${esc(l.name)}">
-    <h2>Packliste <span class="muted">· wer bringt was</span></h2>
-    <ul class="list">${bring.map((i) => itemRow(i, people)).join("")}</ul>
-  </section>`
-      : ""
+      ? `${hint}<ul class="list">${bring.map((i) => itemRow(i, people)).join("")}</ul>`
+      : `<p class="muted">${packPerson ? `Keine Einträge von ${esc(whoLabel(packPerson, people))}.` : "Noch keine Einträge."}</p>`
   }
+  </section>
   ${
     wishes.length
       ? `<section class="card" aria-label="Wünsche ${esc(l.name)}">
-    <h2>Wünsche <span class="muted">· ohne Person oder Gruppe</span></h2>
+    <h2>Wünsche</h2>
     <ul class="list">${wishes.map((i) => itemRow(i, people)).join("")}</ul>
-  </section>`
+    </section>`
       : ""
   }`;
 }
@@ -915,12 +909,12 @@ async function wuensche(view) {
     ? items.filter((i) => !isBring(i) || wishKey(i) === packPerson)
     : items;
   view.innerHTML = `
-    ${listTabs(lists, items, people)}
-    ${
-      active
-        ? listBlock(active, shown, people)
-        : '<section class="card"><p class="muted">Noch keine Liste. Lege oben mit dem Plus die erste Liste an, zum Beispiel „Mitbringsel“ oder „Spiele“.</p></section>'
-    }`;
+  ${listTabs(lists, items, people)}
+  ${
+    active
+      ? listBlock(active, shown, people)
+      : '<section class="card"><p class="muted">Noch keine Liste. Lege oben mit dem Plus die erste Liste an, zum Beispiel „Mitbringsel“ oder „Spiele“.</p></section>'
+  }`;
 
   view.querySelectorAll("[data-list-tab]").forEach(
     (b) =>
@@ -950,10 +944,12 @@ async function wuensche(view) {
         wuensche(view);
       }
     };
-  $("#packPerson").onchange = (ev) => {
-    packPerson = ev.target.value || null;
-    wuensche(view);
-  };
+  const pp = $("#packPerson");
+  if (pp)
+    pp.onchange = (ev) => {
+      packPerson = ev.target.value || null;
+      wuensche(view);
+    };
   view.querySelectorAll("[data-add-form]").forEach(
     (f) =>
       (f.onsubmit = async (ev) => {
@@ -1059,19 +1055,17 @@ async function wuensche(view) {
       }),
   );
 }
-
 // ---------- Teilnehmer & Anwesenheit ----------
 function partRow(p) {
   if (p.id !== editingPart) {
     return `<li><span class="main">${esc(p.name)}${p.group_name ? `<br><span class="muted">${esc(p.group_name)}</span>` : ""}</span>
-      <button class="btn ghost icon" data-part-edit="${p.id}" aria-label="${esc(p.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button>
-      <button class="btn danger icon" data-part-del="${p.id}" aria-label="${esc(p.name)} entfernen" title="Entfernen">${icon("trash")}</button></li>`;
+      <button class="btn ghost icon" data-part-edit="${p.id}" aria-label="${esc(p.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></li>`;
   }
   return `<li><form class="row" data-part-form="${p.id}" style="flex:1">
       <label>Name <input name="name" maxlength="80" required value="${esc(p.name)}"></label>
       <label>Gruppe (optional) <input name="group_name" maxlength="80" value="${esc(p.group_name)}"></label>
+      <button class="btn danger icon" data-part-del="${p.id}" aria-label="${esc(p.name)} entfernen" title="Entfernen">${icon("trash")}</button>
       ${ibtn("save", "Speichern", { type: "submit" })}
-      ${ibtn("close", "Abbrechen", { cls: "ghost", attrs: "data-part-cancel" })}
     </form></li>`;
 }
 function refreshPresenceCounts(view) {
@@ -1326,7 +1320,7 @@ async function einstellungen(view) {
   };
 }
 function renderGone() {
-  $("#who").textContent = "";
+  $("#who").textContent = "DER PLAN";
   $("#shareSlot").innerHTML = "";
   $("#tabs").innerHTML = "";
   $("#view").innerHTML = `<section class="card"><h2>Veranstaltung gelöscht</h2>
@@ -1339,7 +1333,7 @@ function setHeader() {
   $("#shareSlot").innerHTML = shareButton();
 }
 function renderHome() {
-  $("#who").textContent = "";
+  $("#who").textContent = "DER PLAN";
   $("#shareSlot").innerHTML = "";
   $("#tabs").innerHTML = "";
   $("#view").innerHTML = `
@@ -1411,7 +1405,7 @@ function renderHome() {
   };
 }
 function renderInvalid(message) {
-  $("#who").textContent = "";
+  $("#who").textContent = "DER PLAN";
   $("#shareSlot").innerHTML = "";
   $("#tabs").innerHTML = "";
   $("#view").innerHTML = `<section class="card"><h2>Zugang nicht möglich</h2>

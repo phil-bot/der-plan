@@ -17,10 +17,19 @@ let editingShop = null; // Artikel im Bearbeiten-Modus (Einkauf und Essen)
 let packPerson = null; // Filter "Wer bringt es mit?": "p:<id>" oder "g:<Gruppe>"
 
 const TABS = [
-  ["kosten", "Kosten"], ["einkauf", "Einkauf"], ["essen", "Essen"], ["wuensche", "Listen"],
-  ["anwesenheit", "Teilnehmer & Anwesenheit"], ["einstellungen", "Einstellungen"],
+  ["kosten", "Kosten"],
+  ["einkauf", "Einkauf"],
+  ["essen", "Essen"],
+  ["wuensche", "Listen"],
+  ["anwesenheit", "Teilnehmer & Anwesenheit"],
+  ["einstellungen", "Einstellungen"],
 ];
-const SLOTS = [["morgens", "Morgens"], ["mittags", "Mittags"], ["kuchen", "Kuchen"], ["abends", "Abends"]];
+const SLOTS = [
+  ["morgens", "Morgens"],
+  ["mittags", "Mittags"],
+  ["kuchen", "Kuchen"],
+  ["abends", "Abends"],
+];
 const MODES = [
   ["none", "Alle Ausgewählten teilen gleich"],
   ["presence_days", "Nach Anwesenheitstagen"],
@@ -29,38 +38,57 @@ const slotName = (k) => (SLOTS.find(([v]) => v === k) || [k, k])[1];
 const modeName = (k) => (MODES.find(([v]) => v === k) || [k, k])[1];
 
 const $ = (s, el = document) => el.querySelector(s);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const eur = (cents) => (cents / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+const esc = (s) =>
+  String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const eur = (cents) =>
+  (cents / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
 const ask = (msg) => window.confirm(msg);
 
 // Icons (Pfade im 24er-Raster). Jeder Icon-Button bekommt aria-label und title.
 const ICONS = {
   edit: "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
-  trash: "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
+  trash:
+    "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
   save: "M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z",
   add: "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
-  close: "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
+  close:
+    "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
   euro: "M15 18.5c-2.51 0-4.68-1.42-5.76-3.5H15l1-2H8.58c-.05-.33-.08-.66-.08-1s.03-.67.08-1H15l1-2H9.24C10.32 6.92 12.5 5.5 15 5.5c1.61 0 3.09.59 4.23 1.57L21 5.3C19.41 3.87 17.3 3 15 3c-3.92 0-7.24 2.51-8.48 6H3l-1 2h4.06c-.04.33-.06.66-.06 1s.02.67.06 1H3l-1 2h4.52c1.24 3.49 4.56 6 8.48 6 2.31 0 4.41-.87 6-2.3l-1.78-1.77c-1.13.98-2.6 1.57-4.22 1.57z",
   cart: "M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49c.08-.14.12-.31.12-.48 0-.55-.45-1-1-1H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z",
   meal: "M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z",
   list: "M4 10.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm0-6c-.83 0-1.5.67-1.5 1.5S3.17 7.5 4 7.5 5.5 6.83 5.5 6 4.83 4.5 4 4.5zm0 12c-.83 0-1.5.68-1.5 1.5s.68 1.5 1.5 1.5 1.5-.68 1.5-1.5-.67-1.5-1.5-1.5zM7 19h14v-2H7v2zm0-6h14v-2H7v2zm0-8v2h14V5H7z",
-  people: "M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z",
-  settings: "M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z",
-  share: "M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z",
+  people:
+    "M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z",
+  settings:
+    "M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z",
+  share:
+    "M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z",
 };
-const icon = (kind) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="${ICONS[kind]}"/></svg>`;
+const icon = (kind) =>
+  `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="${ICONS[kind]}"/></svg>`;
 const ibtn = (kind, label, { type = "button", cls = "", attrs = "" } = {}) =>
   `<button type="${type}" class="btn icon ${cls}" ${attrs} aria-label="${esc(label)}" title="${esc(label)}">${icon(kind)}</button>`;
 
 function toast(msg) {
   const t = $("#toast");
-  t.textContent = msg; t.hidden = false;
-  clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), 2800);
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toast.h);
+  toast.h = setTimeout(() => (t.hidden = true), 2800);
 }
 async function api(method, path, body) {
   const res = await fetch("/api" + path, {
     method,
-    headers: { Authorization: "Bearer " + TOKEN, "Content-Type": "application/json" },
+    headers: {
+      Authorization: "Bearer " + TOKEN,
+      "Content-Type": "application/json",
+    },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
@@ -68,7 +96,12 @@ async function api(method, path, body) {
   return data;
 }
 async function act(method, path, body) {
-  try { return await api(method, path, body); } catch (e) { toast(e.message); throw e; }
+  try {
+    return await api(method, path, body);
+  } catch (e) {
+    toast(e.message);
+    throw e;
+  }
 }
 const quiet = (p) => p.catch(() => null); // Fehler wurden schon als Hinweis angezeigt
 const formData = (form) => Object.fromEntries(new FormData(form).entries());
@@ -86,20 +119,37 @@ function daysOf(ev) {
   const out = [];
   const d = new Date(ev.date_from + "T00:00");
   const end = new Date(ev.date_to + "T00:00");
-  while (d <= end && out.length < 62) { out.push(fmtDay(d)); d.setDate(d.getDate() + 1); }
+  while (d <= end && out.length < 62) {
+    out.push(fmtDay(d));
+    d.setDate(d.getDate() + 1);
+  }
   return out;
 }
 function dayLabel(iso) {
-  return new Date(iso + "T00:00").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" });
+  return new Date(iso + "T00:00").toLocaleDateString("de-DE", {
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+  });
 }
 function daySelect(name, days, selected) {
   // Ein Tag außerhalb des Zeitraums bleibt auswählbar, damit er beim Speichern nicht still verrutscht
-  const list = selected && !days.includes(selected) ? [...days, selected].sort() : days;
+  const list =
+    selected && !days.includes(selected) ? [...days, selected].sort() : days;
   return `<select name="${name}">${list.map((d) => `<option value="${d}" ${d === selected ? "selected" : ""}>${dayLabel(d)}</option>`).join("")}</select>`;
 }
 function participantOptions(list, selected, emptyLabel) {
-  return (emptyLabel !== null ? `<option value="">${esc(emptyLabel)}</option>` : "") +
-    list.map((p) => `<option value="${p.id}" ${p.id === selected ? "selected" : ""}>${esc(p.name)}${p.group_name ? ` (${esc(p.group_name)})` : ""}</option>`).join("");
+  return (
+    (emptyLabel !== null
+      ? `<option value="">${esc(emptyLabel)}</option>`
+      : "") +
+    list
+      .map(
+        (p) =>
+          `<option value="${p.id}" ${p.id === selected ? "selected" : ""}>${esc(p.name)}${p.group_name ? ` (${esc(p.group_name)})` : ""}</option>`,
+      )
+      .join("")
+  );
 }
 function noDatesCard() {
   return `<section class="card"><h2>Zeitraum fehlt</h2>
@@ -108,20 +158,41 @@ function noDatesCard() {
 }
 
 // ---------- Tabs und Ansicht ----------
-const TAB_ICONS = { kosten: "euro", einkauf: "cart", essen: "meal", wuensche: "list", anwesenheit: "people", einstellungen: "settings" };
+const TAB_ICONS = {
+  kosten: "euro",
+  einkauf: "cart",
+  essen: "meal",
+  wuensche: "list",
+  anwesenheit: "people",
+  einstellungen: "settings",
+};
 // Text bleibt im Dokument (für Screenreader); bei schmalem Display blendet das CSS ihn aus und zeigt nur das Icon.
 function renderTabs() {
-  $("#tabs").innerHTML = TABS.map(([k, label]) =>
-    `<button role="tab" data-tab="${k}" aria-selected="${k === current}" title="${esc(label)}">${icon(TAB_ICONS[k])}<span class="tab-label">${esc(label)}</span></button>`).join("");
+  $("#tabs").innerHTML = TABS.map(
+    ([k, label]) =>
+      `<button role="tab" data-tab="${k}" aria-selected="${k === current}" title="${esc(label)}">${icon(TAB_ICONS[k])}<span class="tab-label">${esc(label)}</span></button>`,
+  ).join("");
 }
 // ---------- Ansichten neu laden (automatische Aktualisierung) ----------
-const RENDERERS = { kosten, einkauf, essen, wuensche, anwesenheit, einstellungen };
+const RENDERERS = {
+  kosten,
+  einkauf,
+  essen,
+  wuensche,
+  anwesenheit,
+  einstellungen,
+};
 async function renderView(view) {
   await RENDERERS[current](view);
-  view.querySelectorAll("[data-goto]").forEach((b) => (b.onclick = () => show(b.dataset.goto)));
+  view
+    .querySelectorAll("[data-goto]")
+    .forEach((b) => (b.onclick = () => show(b.dataset.goto)));
   if (ROLE === "read") {
     // Nur-Lesen: alles deaktivieren, außer ausdrücklich erlaubten Bedienelementen
-    view.querySelectorAll("input:not([data-allow-read]), select:not([data-allow-read]), textarea:not([data-allow-read]), button:not([data-allow-read]):not([data-goto]):not([data-meal])")
+    view
+      .querySelectorAll(
+        "input:not([data-allow-read]), select:not([data-allow-read]), textarea:not([data-allow-read]), button:not([data-allow-read]):not([data-goto]):not([data-meal])",
+      )
       .forEach((el) => (el.disabled = true));
   }
 }
@@ -139,10 +210,12 @@ async function show(tab) {
 function hasUnsavedInput(view) {
   return [...view.querySelectorAll("input, select, textarea")].some((el) => {
     if (el.tagName === "SELECT") {
-      const def = [...el.options].find((o) => o.defaultSelected) || el.options[0];
+      const def =
+        [...el.options].find((o) => o.defaultSelected) || el.options[0];
       return el.value !== (def ? def.value : "");
     }
-    if (el.type === "checkbox" || el.type === "radio") return el.checked !== el.defaultChecked;
+    if (el.type === "checkbox" || el.type === "radio")
+      return el.checked !== el.defaultChecked;
     if (el.type === "file") return el.files.length > 0;
     return el.value !== el.defaultValue;
   });
@@ -151,9 +224,18 @@ let refreshing = false;
 async function refreshIfIdle() {
   const view = $("#view");
   if (!EVENT || refreshing || document.hidden || !RENDERERS[current]) return;
-  if (document.querySelector("dialog[open]") || view.querySelector("details[open]")) return;
+  if (
+    document.querySelector("dialog[open]") ||
+    view.querySelector("details[open]")
+  )
+    return;
   const focused = document.activeElement;
-  if (focused && view.contains(focused) && ["INPUT", "SELECT", "TEXTAREA"].includes(focused.tagName)) return;
+  if (
+    focused &&
+    view.contains(focused) &&
+    ["INPUT", "SELECT", "TEXTAREA"].includes(focused.tagName)
+  )
+    return;
   if (hasUnsavedInput(view)) return; // nie etwas ersetzen, das gerade getippt wird
   refreshing = true;
   const y = window.scrollY;
@@ -172,7 +254,10 @@ function currentLink() {
   return `${location.origin}${location.pathname}?t=${encodeURIComponent(TOKEN)}`;
 }
 function shareButton() {
-  return ibtn("share", "Teilen", { cls: "ghost", attrs: "data-share-open data-allow-read" });
+  return ibtn("share", "Teilen", {
+    cls: "ghost",
+    attrs: "data-share-open data-allow-read",
+  });
 }
 async function copyText(text, input) {
   try {
@@ -180,13 +265,22 @@ async function copyText(text, input) {
       await navigator.clipboard.writeText(text);
       return true;
     }
-  } catch { /* weiter mit dem Ausweichweg */ }
+  } catch {
+    /* weiter mit dem Ausweichweg */
+  }
   input.focus();
   input.select();
-  try { return document.execCommand("copy"); } catch { return false; }
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  }
 }
 function linkBlock(title, url, note) {
-  const native = typeof navigator.share === "function" ? '<button type="button" class="btn ghost" data-native data-allow-read>Teilen …</button>' : "";
+  const native =
+    typeof navigator.share === "function"
+      ? '<button type="button" class="btn ghost" data-native data-allow-read>Teilen …</button>'
+      : "";
   return `<div class="share-link stack" data-title="${esc(title)}">
     <label>${esc(title)} <input type="text" readonly value="${esc(url)}" data-allow-read></label>
     <p class="muted">${esc(note)}</p>
@@ -199,9 +293,26 @@ function shareHtml() {
   const write = ROLE === "write";
   const readUrl = write ? EVENT.read_url : currentLink();
   const parts = [];
-  if (write) parts.push(linkBlock("Bearbeiten-Link", currentLink(), "Wer diesen Link hat, kann alles ändern. Nur an Personen weitergeben, die mitplanen sollen."));
-  if (readUrl) parts.push(linkBlock("Lese-Link", readUrl, "Dieser Link zeigt alles, ändert aber nichts."));
-  else parts.push('<div class="share-link stack"><strong>Lese-Link</strong><p class="muted">Dieser Lese-Link wurde in einer älteren Version erzeugt und kann nicht mehr angezeigt werden. Erstelle einen neuen.</p></div>');
+  if (write)
+    parts.push(
+      linkBlock(
+        "Bearbeiten-Link",
+        currentLink(),
+        "Wer diesen Link hat, kann alles ändern. Nur an Personen weitergeben, die mitplanen sollen.",
+      ),
+    );
+  if (readUrl)
+    parts.push(
+      linkBlock(
+        "Lese-Link",
+        readUrl,
+        "Dieser Link zeigt alles, ändert aber nichts.",
+      ),
+    );
+  else
+    parts.push(
+      '<div class="share-link stack"><strong>Lese-Link</strong><p class="muted">Dieser Lese-Link wurde in einer älteren Version erzeugt und kann nicht mehr angezeigt werden. Erstelle einen neuen.</p></div>',
+    );
   if (write) {
     parts.push(`<div class="row"><button type="button" class="btn ghost" data-new-read>${readUrl ? "Neuen Lese-Link erstellen" : "Lese-Link erstellen"}</button></div>
       <p class="muted">Ein neuer Lese-Link macht den bisherigen ungültig.</p>`);
@@ -217,22 +328,36 @@ function renderShare(container) {
     input.addEventListener("focus", () => input.select());
     box.querySelector("[data-copy]").onclick = async () => {
       const ok = await copyText(input.value, input);
-      status.textContent = ok ? "Link kopiert." : "Kopieren ging nicht. Der Link ist markiert, bitte selbst kopieren.";
+      status.textContent = ok
+        ? "Link kopiert."
+        : "Kopieren ging nicht. Der Link ist markiert, bitte selbst kopieren.";
     };
     const native = box.querySelector("[data-native]");
-    if (native) native.onclick = () => navigator.share({ title: EVENT ? EVENT.name : "DER PLAN", url: input.value }).catch(() => {});
+    if (native)
+      native.onclick = () =>
+        navigator
+          .share({ title: EVENT ? EVENT.name : "DER PLAN", url: input.value })
+          .catch(() => {});
   });
   const nb = container.querySelector("[data-new-read]");
-  if (nb) nb.onclick = async () => {
-    if (EVENT.read_url && !ask("Ein neuer Lese-Link macht den bisherigen Lese-Link ungültig. Fortfahren?")) return;
-    const r = await quiet(act("POST", "/event/share-link"));
-    if (!r) return;
-    EVENT.read_url = r.url;
-    renderShare(container);
-  };
+  if (nb)
+    nb.onclick = async () => {
+      if (
+        EVENT.read_url &&
+        !ask(
+          "Ein neuer Lese-Link macht den bisherigen Lese-Link ungültig. Fortfahren?",
+        )
+      )
+        return;
+      const r = await quiet(act("POST", "/event/share-link"));
+      if (!r) return;
+      EVENT.read_url = r.url;
+      renderShare(container);
+    };
 }
 async function openShareDialog() {
-  if (ROLE === "write") {  // aktuellen Lese-Link holen, falls ihn jemand anderes inzwischen erneuert hat
+  if (ROLE === "write") {
+    // aktuellen Lese-Link holen, falls ihn jemand anderes inzwischen erneuert hat
     const fresh = await quiet(api("GET", "/event"));
     if (fresh) EVENT = fresh;
   }
@@ -291,11 +416,15 @@ async function kosten(view) {
         <h2>Kategorien und Verteilung</h2>
         <button type="button" class="btn icon" id="catPlus" aria-expanded="${catFormOpen}" aria-label="Neue Kategorie anlegen" title="Neue Kategorie">${icon("add")}</button>
       </div>
-      ${catFormOpen ? `<form class="row add-row" id="newCat">
+      ${
+        catFormOpen
+          ? `<form class="row add-row" id="newCat">
         <label class="grow2">Name der Kategorie <input name="name" maxlength="80" required autofocus></label>
         ${ibtn("add", "Anlegen", { type: "submit" })}
         ${ibtn("close", "Abbrechen", { cls: "ghost", attrs: 'id="catCancel"' })}
-      </form>` : ""}
+      </form>`
+          : ""
+      }
       <p class="muted">Namen antippen, um Teilnehmer zu wählen oder abzuwählen. Änderungen werden sofort gespeichert.
         Bei <em>Nach Anwesenheitstagen</em> zahlt jeder pro Anwesenheitstag denselben Anteil.</p>
       ${s.categories.map((c) => catBox(c, people)).join("")}
@@ -306,37 +435,67 @@ async function kosten(view) {
     await quiet(act("POST", "/costs/expenses", formData(ev.target)));
     kosten(view);
   };
-  view.querySelectorAll("[data-del-exp]").forEach((b) => (b.onclick = async () => {
-    await quiet(act("DELETE", "/costs/expenses/" + b.dataset.delExp));
+  view.querySelectorAll("[data-del-exp]").forEach(
+    (b) =>
+      (b.onclick = async () => {
+        await quiet(act("DELETE", "/costs/expenses/" + b.dataset.delExp));
+        kosten(view);
+      }),
+  );
+  view.querySelectorAll("[data-cat-pill]").forEach(
+    (b) =>
+      (b.onclick = async () => {
+        const cat = s.categories.find(
+          (c) => c.id === Number(b.dataset.catPill),
+        );
+        const pid = Number(b.dataset.pid);
+        const ids = cat.participant_ids.includes(pid)
+          ? cat.participant_ids.filter((x) => x !== pid)
+          : [...cat.participant_ids, pid];
+        await quiet(
+          act("PUT", `/costs/categories/${cat.id}`, { participant_ids: ids }),
+        );
+        kosten(view);
+      }),
+  );
+  view.querySelectorAll("[data-mode]").forEach(
+    (sel) =>
+      (sel.onchange = async () => {
+        await quiet(
+          act("PUT", `/costs/categories/${sel.dataset.mode}`, {
+            presence_mode: sel.value,
+          }),
+        );
+        kosten(view);
+      }),
+  );
+  view.querySelectorAll("[data-del-cat]").forEach(
+    (b) =>
+      (b.onclick = async () => {
+        const cat = s.categories.find((c) => c.id === Number(b.dataset.delCat));
+        if (!ask(`Kategorie „${cat.name}“ löschen?`)) return;
+        await quiet(act("DELETE", `/costs/categories/${cat.id}`));
+        kosten(view);
+      }),
+  );
+  $("#catPlus").onclick = () => {
+    catFormOpen = !catFormOpen;
     kosten(view);
-  }));
-  view.querySelectorAll("[data-cat-pill]").forEach((b) => (b.onclick = async () => {
-    const cat = s.categories.find((c) => c.id === Number(b.dataset.catPill));
-    const pid = Number(b.dataset.pid);
-    const ids = cat.participant_ids.includes(pid) ? cat.participant_ids.filter((x) => x !== pid) : [...cat.participant_ids, pid];
-    await quiet(act("PUT", `/costs/categories/${cat.id}`, { participant_ids: ids }));
-    kosten(view);
-  }));
-  view.querySelectorAll("[data-mode]").forEach((sel) => (sel.onchange = async () => {
-    await quiet(act("PUT", `/costs/categories/${sel.dataset.mode}`, { presence_mode: sel.value }));
-    kosten(view);
-  }));
-  view.querySelectorAll("[data-del-cat]").forEach((b) => (b.onclick = async () => {
-    const cat = s.categories.find((c) => c.id === Number(b.dataset.delCat));
-    if (!ask(`Kategorie „${cat.name}“ löschen?`)) return;
-    await quiet(act("DELETE", `/costs/categories/${cat.id}`));
-    kosten(view);
-  }));
-  $("#catPlus").onclick = () => { catFormOpen = !catFormOpen; kosten(view); };
+  };
   const cf = $("#newCat");
   if (cf) {
     cf.onsubmit = async (ev) => {
       ev.preventDefault();
-      const r = await quiet(act("POST", "/costs/categories", formData(ev.target)));
+      const r = await quiet(
+        act("POST", "/costs/categories", formData(ev.target)),
+      );
       if (r) catFormOpen = false;
       kosten(view);
     };
-    $("#catCancel").onclick = () => { catFormOpen = false; kosten(view); };
+    $("#catCancel").onclick = () => {
+      catFormOpen = false;
+      kosten(view);
+    };
   }
 }
 function catBox(c, people) {
@@ -371,30 +530,59 @@ function whoOptions(list, selectedKey, emptyLabel) {
     opts.push([key, p.group_name || p.name]);
   }
   if (selectedKey && !seen.has(selectedKey)) {
-    opts.push([selectedKey, selectedKey.startsWith("g:") ? selectedKey.slice(2) : "Nicht mehr vorhanden"]);
+    opts.push([
+      selectedKey,
+      selectedKey.startsWith("g:")
+        ? selectedKey.slice(2)
+        : "Nicht mehr vorhanden",
+    ]);
   }
-  return (emptyLabel !== null ? `<option value="">${esc(emptyLabel)}</option>` : "") +
-    opts.map(([k, label]) => `<option value="${esc(k)}" ${k === selectedKey ? "selected" : ""}>${esc(label)}</option>`).join("");
+  return (
+    (emptyLabel !== null
+      ? `<option value="">${esc(emptyLabel)}</option>`
+      : "") +
+    opts
+      .map(
+        ([k, label]) =>
+          `<option value="${esc(k)}" ${k === selectedKey ? "selected" : ""}>${esc(label)}</option>`,
+      )
+      .join("")
+  );
 }
 // Schlüssel aus den Daten: Gruppe, wenn der Eintrag eine Gruppe hat (auch bei älteren Einträgen einer Person in einer Gruppe)
-const wishKey = (i) => (i.group_name ? `g:${i.group_name}`
-  : i.participant_id ? (i.participant_group ? `g:${i.participant_group}` : `p:${i.participant_id}`) : "");
-const cookKey = (m) => (m.cook_group ? `g:${m.cook_group}`
-  : m.cook_id ? (m.cook_participant_group ? `g:${m.cook_participant_group}` : `p:${m.cook_id}`) : "");
+const wishKey = (i) =>
+  i.group_name
+    ? `g:${i.group_name}`
+    : i.participant_id
+      ? i.participant_group
+        ? `g:${i.participant_group}`
+        : `p:${i.participant_id}`
+      : "";
+const cookKey = (m) =>
+  m.cook_group
+    ? `g:${m.cook_group}`
+    : m.cook_id
+      ? m.cook_participant_group
+        ? `g:${m.cook_participant_group}`
+        : `p:${m.cook_id}`
+      : "";
 const isBring = (i) => Boolean(i.participant_id || i.group_name);
 // Schlüssel in die beiden API-Felder übersetzen: nur eines ist gesetzt
 function whoFields(key, personField, groupField) {
-  if (key && key.startsWith("g:")) return { [personField]: "", [groupField]: key.slice(2) };
-  if (key && key.startsWith("p:")) return { [personField]: key.slice(2), [groupField]: "" };
+  if (key && key.startsWith("g:"))
+    return { [personField]: "", [groupField]: key.slice(2) };
+  if (key && key.startsWith("p:"))
+    return { [personField]: key.slice(2), [groupField]: "" };
   return { [personField]: "", [groupField]: "" };
 }
 
 // ---------- Einkauf (große Liste: allgemeine Artikel und Artikel aus dem Essensplan) ----------
 function shopRow(i, withOrigin = true) {
   if (editingShop === i.id) return shopEdit(i);
-  const origin = withOrigin && i.meal_id
-    ? `<span class="tag">aus Essen: ${esc(dayLabel(i.meal_day))} · ${esc(slotName(i.meal_slot))} · ${esc(i.meal_description)}</span>`
-    : "";
+  const origin =
+    withOrigin && i.meal_id
+      ? `<span class="tag">aus Essen: ${esc(dayLabel(i.meal_day))} · ${esc(slotName(i.meal_slot))} · ${esc(i.meal_description)}</span>`
+      : "";
   return `<li class="${i.checked ? "done" : ""}">
     <input type="checkbox" data-shop-check="${i.id}" ${i.checked ? "checked" : ""} aria-label="${esc(i.name)} erledigt">
     <span class="main">${esc(i.name)}${i.note ? ` <span class="muted">· ${esc(i.note)}</span>` : ""}${origin ? `<br>${origin}` : ""}</span>
@@ -409,30 +597,51 @@ function shopEdit(i) {
   </form></li>`;
 }
 function wireShop(view, reload) {
-  view.querySelectorAll("[data-shop-check]").forEach((c) => (c.onchange = async () => {
-    await quiet(act("PATCH", "/shopping/" + c.dataset.shopCheck, { checked: c.checked }));
-    reload();
-  }));
-  view.querySelectorAll("[data-shop-edit]").forEach((b) => (b.onclick = () => {
-    editingShop = Number(b.dataset.shopEdit);
-    reload();
-  }));
-  view.querySelectorAll("[data-shop-cancel]").forEach((b) => (b.onclick = () => {
-    editingShop = null;
-    reload();
-  }));
-  view.querySelectorAll("[data-shop-form]").forEach((f) => (f.onsubmit = async (ev) => {
-    ev.preventDefault();
-    const r = await quiet(act("PATCH", "/shopping/" + f.dataset.shopForm, formData(f)));
-    if (r) editingShop = null;
-    reload();
-  }));
-  view.querySelectorAll("[data-shop-delete]").forEach((b) => (b.onclick = async () => {
-    if (!ask(`Artikel „${b.dataset.name}“ löschen?`)) return;
-    await quiet(act("DELETE", "/shopping/" + b.dataset.shopDelete));
-    editingShop = null;
-    reload();
-  }));
+  view.querySelectorAll("[data-shop-check]").forEach(
+    (c) =>
+      (c.onchange = async () => {
+        await quiet(
+          act("PATCH", "/shopping/" + c.dataset.shopCheck, {
+            checked: c.checked,
+          }),
+        );
+        reload();
+      }),
+  );
+  view.querySelectorAll("[data-shop-edit]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        editingShop = Number(b.dataset.shopEdit);
+        reload();
+      }),
+  );
+  view.querySelectorAll("[data-shop-cancel]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        editingShop = null;
+        reload();
+      }),
+  );
+  view.querySelectorAll("[data-shop-form]").forEach(
+    (f) =>
+      (f.onsubmit = async (ev) => {
+        ev.preventDefault();
+        const r = await quiet(
+          act("PATCH", "/shopping/" + f.dataset.shopForm, formData(f)),
+        );
+        if (r) editingShop = null;
+        reload();
+      }),
+  );
+  view.querySelectorAll("[data-shop-delete]").forEach(
+    (b) =>
+      (b.onclick = async () => {
+        if (!ask(`Artikel „${b.dataset.name}“ löschen?`)) return;
+        await quiet(act("DELETE", "/shopping/" + b.dataset.shopDelete));
+        editingShop = null;
+        reload();
+      }),
+  );
 }
 async function einkauf(view) {
   const items = await api("GET", "/shopping");
@@ -497,8 +706,14 @@ ${esc(m.details)}</textarea></label>
 }
 async function essen(view) {
   const days = daysOf(EVENT);
-  if (!days.length) { view.innerHTML = noDatesCard(); return; }
-  const [meals, people] = await Promise.all([api("GET", "/meals"), api("GET", "/participants")]);
+  if (!days.length) {
+    view.innerHTML = noDatesCard();
+    return;
+  }
+  const [meals, people] = await Promise.all([
+    api("GET", "/meals"),
+    api("GET", "/participants"),
+  ]);
   const sel = meals.find((m) => m.id === selectedMeal) || null;
   if (!sel) selectedMeal = null;
   view.innerHTML = `
@@ -518,8 +733,18 @@ async function essen(view) {
     <p class="muted" style="padding:0 14px">Tage untereinander, Mahlzeiten nebeneinander. Tippe ein Gericht an, um Details, Koch und Einkaufsliste zu sehen.</p>
     <table class="cal">
       <thead><tr><th scope="col">Tag</th>${SLOTS.map(([, v]) => `<th scope="col">${v}</th>`).join("")}</tr></thead>
-      <tbody>${days.map((d) => `<tr><th scope="row">${dayLabel(d)}</th>${SLOTS.map(([k]) =>
-        `<td>${meals.filter((m) => m.day === d && m.slot === k).map(mealCell).join("")}</td>`).join("")}</tr>`).join("")}</tbody>
+      <tbody>${days
+        .map(
+          (d) =>
+            `<tr><th scope="row">${dayLabel(d)}</th>${SLOTS.map(
+              ([k]) =>
+                `<td>${meals
+                  .filter((m) => m.day === d && m.slot === k)
+                  .map(mealCell)
+                  .join("")}</td>`,
+            ).join("")}</tr>`,
+        )
+        .join("")}</tbody>
     </table>
   </section>
   ${sel ? mealDetail(sel, days, people) : ""}`;
@@ -527,23 +752,39 @@ async function essen(view) {
   $("#mealForm").onsubmit = async (ev) => {
     ev.preventDefault();
     const { who, ...rest } = formData(ev.target);
-    await quiet(act("POST", "/meals", { ...rest, ...whoFields(who, "cook_id", "cook_group") }));
+    await quiet(
+      act("POST", "/meals", {
+        ...rest,
+        ...whoFields(who, "cook_id", "cook_group"),
+      }),
+    );
     essen(view);
   };
-  view.querySelectorAll("[data-meal]").forEach((b) => (b.onclick = () => {
-    const id = Number(b.dataset.meal);
-    selectedMeal = id === selectedMeal ? null : id;
-    essen(view);
-  }));
+  view.querySelectorAll("[data-meal]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        const id = Number(b.dataset.meal);
+        selectedMeal = id === selectedMeal ? null : id;
+        essen(view);
+      }),
+  );
   if (sel) {
     $("#mealEdit").onsubmit = async (ev) => {
       ev.preventDefault();
       const { who, ...rest } = formData(ev.target);
-      await quiet(act("PATCH", "/meals/" + sel.id, { ...rest, ...whoFields(who, "cook_id", "cook_group") }));
+      await quiet(
+        act("PATCH", "/meals/" + sel.id, {
+          ...rest,
+          ...whoFields(who, "cook_id", "cook_group"),
+        }),
+      );
       essen(view);
     };
     $("#mealDel").onclick = async () => {
-      if (!ask(`Gericht „${sel.description}“ und seine Einkaufsartikel löschen?`)) return;
+      if (
+        !ask(`Gericht „${sel.description}“ und seine Einkaufsartikel löschen?`)
+      )
+        return;
       await quiet(act("DELETE", "/meals/" + sel.id));
       selectedMeal = null;
       essen(view);
@@ -562,9 +803,11 @@ const NO_PERSON = "– niemand (Wunsch)";
 function listTabs(lists, items, people) {
   const mine = packPerson ? items.filter((i) => wishKey(i) === packPerson) : [];
   const label = packPerson ? whoLabel(packPerson, people) : "";
-  const hint = !packPerson ? "Wähle eine Person oder Gruppe, um nur ihre Packliste zu sehen. Wünsche bleiben für alle sichtbar."
-    : !mine.length ? `${esc(label)} steht bei keinem Eintrag. Wünsche bleiben für alle sichtbar.`
-    : `${esc(label)}: ${mine.filter((i) => i.done).length} von ${mine.length} erledigt. Wünsche bleiben für alle sichtbar.`;
+  const hint = !packPerson
+    ? "Wähle eine Person oder Gruppe, um nur ihre Packliste zu sehen. Wünsche bleiben für alle sichtbar."
+    : !mine.length
+      ? `${esc(label)} steht bei keinem Eintrag. Wünsche bleiben für alle sichtbar.`
+      : `${esc(label)}: ${mine.filter((i) => i.done).length} von ${mine.length} erledigt. Wünsche bleiben für alle sichtbar.`;
   return `<section class="card list-bar">
     <h2>Listen</h2>
     <div class="list-bar-row">
@@ -574,10 +817,14 @@ function listTabs(lists, items, people) {
       </div>
       <label class="narrow">Filter: Wer bringt es mit? <select id="packPerson" data-allow-read>${whoOptions(people, packPerson, "Alle")}</select></label>
     </div>
-    ${listFormOpen ? `<form class="row add-row" id="listForm">
+    ${
+      listFormOpen
+        ? `<form class="row add-row" id="listForm">
       <label class="grow2">Name der Liste <input name="name" maxlength="80" required placeholder="z. B. Spiele"></label>
       ${ibtn("add", "Anlegen", { type: "submit" })}
-    </form>` : ""}
+    </form>`
+        : ""
+    }
     <p class="muted">${hint} Einträge mit einer Person oder Gruppe stehen auf der Packliste und bekommen einen Haken. Ohne Angabe sind sie Wünsche.</p>
   </section>`;
 }
@@ -591,8 +838,12 @@ function addForm(listId, people) {
 function itemRow(i, people) {
   if (editingWish === i.id) return wishEdit(i, people);
   const bring = isBring(i);
-  const check = bring ? `<input type="checkbox" data-wish-done="${i.id}" ${i.done ? "checked" : ""} aria-label="${esc(i.text)} erledigt">` : "";
-  const who = bring ? `<br><span class="muted">Bringt: ${esc(i.group_name || i.participant_group || i.participant_name)}</span>` : "";
+  const check = bring
+    ? `<input type="checkbox" data-wish-done="${i.id}" ${i.done ? "checked" : ""} aria-label="${esc(i.text)} erledigt">`
+    : "";
+  const who = bring
+    ? `<br><span class="muted">Bringt: ${esc(i.group_name || i.participant_group || i.participant_name)}</span>`
+    : "";
   return `<li class="${i.done ? "done" : ""}">
     ${check}
     <span class="main">${esc(i.text)}${who}</span>
@@ -618,108 +869,195 @@ function listBlock(l, items, people) {
   const its = items.filter((i) => i.list_id === l.id);
   const bring = its.filter((i) => isBring(i)).sort((a, b) => a.done - b.done);
   const wishes = its.filter((i) => !isBring(i));
-  const head = editingList === l.id ? listEditForm(l)
-    : `<h2>${esc(l.name)}</h2>
+  const head =
+    editingList === l.id
+      ? listEditForm(l)
+      : `<h2>${esc(l.name)}</h2>
       <div class="head-actions"><button type="button" class="btn ghost icon" data-list-edit="${l.id}" aria-label="${esc(l.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></div>`;
-  const empty = !its.length ? `<p class="muted">${packPerson ? `Keine Einträge von ${esc(whoLabel(packPerson, people))}.` : "Noch keine Einträge."}</p>` : "";
+  const empty = !its.length
+    ? `<p class="muted">${packPerson ? `Keine Einträge von ${esc(whoLabel(packPerson, people))}.` : "Noch keine Einträge."}</p>`
+    : "";
   return `<section class="card" aria-label="Liste ${esc(l.name)}">
     <div class="card-head">${head}</div>
     ${addForm(l.id, people)}
     ${empty}
   </section>
-  ${bring.length ? `<section class="card" aria-label="Packliste ${esc(l.name)}">
+  ${
+    bring.length
+      ? `<section class="card" aria-label="Packliste ${esc(l.name)}">
     <h2>Packliste <span class="muted">· wer bringt was</span></h2>
     <ul class="list">${bring.map((i) => itemRow(i, people)).join("")}</ul>
-  </section>` : ""}
-  ${wishes.length ? `<section class="card" aria-label="Wünsche ${esc(l.name)}">
+  </section>`
+      : ""
+  }
+  ${
+    wishes.length
+      ? `<section class="card" aria-label="Wünsche ${esc(l.name)}">
     <h2>Wünsche <span class="muted">· ohne Person oder Gruppe</span></h2>
     <ul class="list">${wishes.map((i) => itemRow(i, people)).join("")}</ul>
-  </section>` : ""}`;
+  </section>`
+      : ""
+  }`;
 }
 async function wuensche(view) {
-  const [lists, items, people] = await Promise.all([api("GET", "/wish-lists"), api("GET", "/wishes"), api("GET", "/participants")]);
+  const [lists, items, people] = await Promise.all([
+    api("GET", "/wish-lists"),
+    api("GET", "/wishes"),
+    api("GET", "/participants"),
+  ]);
   const validKeys = new Set(people.map(personKey));
-  if (packPerson && !validKeys.has(packPerson) && !packPerson.startsWith("g:")) packPerson = null;
-  if (!lists.some((l) => l.id === activeList)) activeList = lists.length ? lists[0].id : null;
+  if (packPerson && !validKeys.has(packPerson) && !packPerson.startsWith("g:"))
+    packPerson = null;
+  if (!lists.some((l) => l.id === activeList))
+    activeList = lists.length ? lists[0].id : null;
   const active = lists.find((l) => l.id === activeList);
-  const shown = packPerson ? items.filter((i) => !isBring(i) || wishKey(i) === packPerson) : items;
+  const shown = packPerson
+    ? items.filter((i) => !isBring(i) || wishKey(i) === packPerson)
+    : items;
   view.innerHTML = `
     ${listTabs(lists, items, people)}
-    ${active ? listBlock(active, shown, people)
-      : '<section class="card"><p class="muted">Noch keine Liste. Lege oben mit dem Plus die erste Liste an, zum Beispiel „Mitbringsel“ oder „Spiele“.</p></section>'}`;
+    ${
+      active
+        ? listBlock(active, shown, people)
+        : '<section class="card"><p class="muted">Noch keine Liste. Lege oben mit dem Plus die erste Liste an, zum Beispiel „Mitbringsel“ oder „Spiele“.</p></section>'
+    }`;
 
-  view.querySelectorAll("[data-list-tab]").forEach((b) => (b.onclick = () => {
-    activeList = Number(b.dataset.listTab);
-    editingList = null;
-    editingWish = null;
+  view.querySelectorAll("[data-list-tab]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        activeList = Number(b.dataset.listTab);
+        editingList = null;
+        editingWish = null;
+        wuensche(view);
+      }),
+  );
+  $("#listPlus").onclick = () => {
+    listFormOpen = !listFormOpen;
     wuensche(view);
-  }));
-  $("#listPlus").onclick = () => { listFormOpen = !listFormOpen; wuensche(view); };
-  const lf = $("#listForm");
-  if (lf) lf.onsubmit = async (ev) => {
-    ev.preventDefault();
-    const data = formData(ev.target);
-    const created = await quiet(act("POST", "/wish-lists", data));
-    if (created) {
-      listFormOpen = false;
-      const nu = Array.isArray(created) ? created.find((l) => l.name === data.name.trim()) : null;
-      if (nu) activeList = nu.id;
-      wuensche(view);
-    }
   };
-  $("#packPerson").onchange = (ev) => { packPerson = ev.target.value || null; wuensche(view); };
-  view.querySelectorAll("[data-add-form]").forEach((f) => (f.onsubmit = async (ev) => {
-    ev.preventDefault();
-    const { who, ...rest } = formData(f);
-    const r = await quiet(act("POST", "/wishes", { ...rest, ...whoFields(who, "participant_id", "group_name"), list_id: Number(f.dataset.addForm) }));
-    if (r) wuensche(view);
-  }));
-  view.querySelectorAll("[data-wish-done]").forEach((c) => (c.onchange = async () => {
-    await quiet(act("PATCH", "/wishes/" + c.dataset.wishDone, { done: c.checked }));
+  const lf = $("#listForm");
+  if (lf)
+    lf.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const data = formData(ev.target);
+      const created = await quiet(act("POST", "/wish-lists", data));
+      if (created) {
+        listFormOpen = false;
+        const nu = Array.isArray(created)
+          ? created.find((l) => l.name === data.name.trim())
+          : null;
+        if (nu) activeList = nu.id;
+        wuensche(view);
+      }
+    };
+  $("#packPerson").onchange = (ev) => {
+    packPerson = ev.target.value || null;
     wuensche(view);
-  }));
-  view.querySelectorAll("[data-wish-edit]").forEach((b) => (b.onclick = () => {
-    editingWish = Number(b.dataset.wishEdit);
-    editingList = null;
-    wuensche(view);
-  }));
-  view.querySelectorAll("[data-wish-cancel]").forEach((b) => (b.onclick = () => {
-    editingWish = null;
-    wuensche(view);
-  }));
-  view.querySelectorAll("[data-wish-form]").forEach((f) => (f.onsubmit = async (ev) => {
-    ev.preventDefault();
-    const { who, ...rest } = formData(f);
-    const r = await quiet(act("PATCH", "/wishes/" + f.dataset.wishForm, { ...rest, ...whoFields(who, "participant_id", "group_name") }));
-    if (r) { editingWish = null; wuensche(view); }
-  }));
-  view.querySelectorAll("[data-wish-delete]").forEach((b) => (b.onclick = async () => {
-    if (!ask(`Eintrag „${b.dataset.name}“ löschen?`)) return;
-    await quiet(act("DELETE", "/wishes/" + b.dataset.wishDelete));
-    editingWish = null;
-    wuensche(view);
-  }));
-  view.querySelectorAll("[data-list-edit]").forEach((b) => (b.onclick = () => {
-    editingList = Number(b.dataset.listEdit);
-    editingWish = null;
-    wuensche(view);
-  }));
-  view.querySelectorAll("[data-list-cancel]").forEach((b) => (b.onclick = () => {
-    editingList = null;
-    wuensche(view);
-  }));
-  view.querySelectorAll("[data-list-form]").forEach((f) => (f.onsubmit = async (ev) => {
-    ev.preventDefault();
-    const r = await quiet(act("PATCH", "/wish-lists/" + f.dataset.listForm, formData(f)));
-    if (r) { editingList = null; wuensche(view); }
-  }));
-  view.querySelectorAll("[data-list-delete]").forEach((b) => (b.onclick = async () => {
-    if (!ask(`Liste „${b.dataset.name}“ mit allen Einträgen löschen?`)) return;
-    await quiet(act("DELETE", "/wish-lists/" + b.dataset.listDelete));
-    editingList = null;
-    activeList = null;
-    wuensche(view);
-  }));
+  };
+  view.querySelectorAll("[data-add-form]").forEach(
+    (f) =>
+      (f.onsubmit = async (ev) => {
+        ev.preventDefault();
+        const { who, ...rest } = formData(f);
+        const r = await quiet(
+          act("POST", "/wishes", {
+            ...rest,
+            ...whoFields(who, "participant_id", "group_name"),
+            list_id: Number(f.dataset.addForm),
+          }),
+        );
+        if (r) wuensche(view);
+      }),
+  );
+  view.querySelectorAll("[data-wish-done]").forEach(
+    (c) =>
+      (c.onchange = async () => {
+        await quiet(
+          act("PATCH", "/wishes/" + c.dataset.wishDone, { done: c.checked }),
+        );
+        wuensche(view);
+      }),
+  );
+  view.querySelectorAll("[data-wish-edit]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        editingWish = Number(b.dataset.wishEdit);
+        editingList = null;
+        wuensche(view);
+      }),
+  );
+  view.querySelectorAll("[data-wish-cancel]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        editingWish = null;
+        wuensche(view);
+      }),
+  );
+  view.querySelectorAll("[data-wish-form]").forEach(
+    (f) =>
+      (f.onsubmit = async (ev) => {
+        ev.preventDefault();
+        const { who, ...rest } = formData(f);
+        const r = await quiet(
+          act("PATCH", "/wishes/" + f.dataset.wishForm, {
+            ...rest,
+            ...whoFields(who, "participant_id", "group_name"),
+          }),
+        );
+        if (r) {
+          editingWish = null;
+          wuensche(view);
+        }
+      }),
+  );
+  view.querySelectorAll("[data-wish-delete]").forEach(
+    (b) =>
+      (b.onclick = async () => {
+        if (!ask(`Eintrag „${b.dataset.name}“ löschen?`)) return;
+        await quiet(act("DELETE", "/wishes/" + b.dataset.wishDelete));
+        editingWish = null;
+        wuensche(view);
+      }),
+  );
+  view.querySelectorAll("[data-list-edit]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        editingList = Number(b.dataset.listEdit);
+        editingWish = null;
+        wuensche(view);
+      }),
+  );
+  view.querySelectorAll("[data-list-cancel]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        editingList = null;
+        wuensche(view);
+      }),
+  );
+  view.querySelectorAll("[data-list-form]").forEach(
+    (f) =>
+      (f.onsubmit = async (ev) => {
+        ev.preventDefault();
+        const r = await quiet(
+          act("PATCH", "/wish-lists/" + f.dataset.listForm, formData(f)),
+        );
+        if (r) {
+          editingList = null;
+          wuensche(view);
+        }
+      }),
+  );
+  view.querySelectorAll("[data-list-delete]").forEach(
+    (b) =>
+      (b.onclick = async () => {
+        if (!ask(`Liste „${b.dataset.name}“ mit allen Einträgen löschen?`))
+          return;
+        await quiet(act("DELETE", "/wish-lists/" + b.dataset.listDelete));
+        editingList = null;
+        activeList = null;
+        wuensche(view);
+      }),
+  );
 }
 
 // ---------- Teilnehmer & Anwesenheit ----------
@@ -733,16 +1071,21 @@ function partRow(p) {
       <label>Name <input name="name" maxlength="80" required value="${esc(p.name)}"></label>
       <label>Gruppe (optional) <input name="group_name" maxlength="80" value="${esc(p.group_name)}"></label>
       ${ibtn("save", "Speichern", { type: "submit" })}
-      ${ibtn("close", "Abbrechen", { cls: "ghost", attrs: 'data-part-cancel' })}
+      ${ibtn("close", "Abbrechen", { cls: "ghost", attrs: "data-part-cancel" })}
     </form></li>`;
 }
 function refreshPresenceCounts(view) {
   view.querySelectorAll("tfoot td[data-day]").forEach((td) => {
-    td.textContent = view.querySelectorAll(`[data-pres-day="${td.dataset.day}"][aria-pressed="true"]`).length;
+    td.textContent = view.querySelectorAll(
+      `[data-pres-day="${td.dataset.day}"][aria-pressed="true"]`,
+    ).length;
   });
 }
 async function anwesenheit(view) {
-  const [people, presence] = await Promise.all([api("GET", "/participants"), api("GET", "/presence")]);
+  const [people, presence] = await Promise.all([
+    api("GET", "/participants"),
+    api("GET", "/presence"),
+  ]);
   const days = daysOf(EVENT);
   const here = new Set(presence.map((r) => `${r.participant_id}|${r.day}`));
   const peopleCard = `
@@ -762,11 +1105,20 @@ async function anwesenheit(view) {
     <p class="muted" style="padding:0 14px">Ein Tippen auf ein Feld schaltet die Anwesenheit dieses Tages um.</p>
     <table class="cal">
       <thead><tr><th scope="col">Teilnehmer</th>${days.map((d) => `<th scope="col">${dayLabel(d)}</th>`).join("")}</tr></thead>
-      <tbody>${people.map((p) => `<tr><th scope="row">${esc(p.name)}</th>${days.map((d) => {
-        const on = here.has(`${p.id}|${d}`);
-        return `<td><button type="button" class="dot ${on ? "on" : ""}" aria-pressed="${on}" data-pres-pid="${p.id}" data-pres-day="${d}"
+      <tbody>${
+        people
+          .map(
+            (p) =>
+              `<tr><th scope="row">${esc(p.name)}</th>${days
+                .map((d) => {
+                  const on = here.has(`${p.id}|${d}`);
+                  return `<td><button type="button" class="dot ${on ? "on" : ""}" aria-pressed="${on}" data-pres-pid="${p.id}" data-pres-day="${d}"
           aria-label="${esc(p.name)} am ${dayLabel(d)}: ${on ? "anwesend" : "abwesend"}">${on ? "✓" : ""}</button></td>`;
-      }).join("")}</tr>`).join("") || '<tr><td class="muted">Noch keine Teilnehmer.</td></tr>'}</tbody>
+                })
+                .join("")}</tr>`,
+          )
+          .join("") || '<tr><td class="muted">Noch keine Teilnehmer.</td></tr>'
+      }</tbody>
       <tfoot><tr><th scope="row">Anwesend</th>${days.map((d) => `<td class="count" data-day="${d}">${people.filter((p) => here.has(`${p.id}|${d}`)).length}</td>`).join("")}</tr></tfoot>
     </table>
   </section>`;
@@ -777,41 +1129,62 @@ async function anwesenheit(view) {
     await quiet(act("POST", "/participants", formData(ev.target)));
     anwesenheit(view);
   };
-  view.querySelectorAll("[data-part-edit]").forEach((b) => (b.onclick = () => {
-    editingPart = Number(b.dataset.partEdit);
-    anwesenheit(view);
-  }));
-  view.querySelectorAll("[data-part-form]").forEach((f) => (f.onsubmit = async (ev) => {
-    ev.preventDefault();
-    await quiet(act("PATCH", "/participants/" + f.dataset.partForm, formData(f)));
-    editingPart = null;
-    anwesenheit(view);
-  }));
-  view.querySelectorAll("[data-part-cancel]").forEach((b) => (b.onclick = () => {
-    editingPart = null;
-    anwesenheit(view);
-  }));
-  view.querySelectorAll("[data-part-del]").forEach((b) => (b.onclick = async () => {
-    const p = people.find((x) => x.id === Number(b.dataset.partDel));
-    if (!ask(`Teilnehmer „${p.name}“ entfernen?`)) return;
-    await quiet(act("DELETE", "/participants/" + p.id));
-    anwesenheit(view);
-  }));
-  view.querySelectorAll("[data-pres-pid]").forEach((b) => (b.onclick = async () => {
-    const on = b.getAttribute("aria-pressed") !== "true";
-    b.disabled = true;
-    try {
-      await api("PUT", "/presence", { participant_id: Number(b.dataset.presPid), day: b.dataset.presDay, present: on });
-      b.setAttribute("aria-pressed", String(on));
-      b.classList.toggle("on", on);
-      b.textContent = on ? "✓" : "";
-      refreshPresenceCounts(view);
-    } catch (e) {
-      toast(e.message);
-    } finally {
-      b.disabled = false;
-    }
-  }));
+  view.querySelectorAll("[data-part-edit]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        editingPart = Number(b.dataset.partEdit);
+        anwesenheit(view);
+      }),
+  );
+  view.querySelectorAll("[data-part-form]").forEach(
+    (f) =>
+      (f.onsubmit = async (ev) => {
+        ev.preventDefault();
+        await quiet(
+          act("PATCH", "/participants/" + f.dataset.partForm, formData(f)),
+        );
+        editingPart = null;
+        anwesenheit(view);
+      }),
+  );
+  view.querySelectorAll("[data-part-cancel]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        editingPart = null;
+        anwesenheit(view);
+      }),
+  );
+  view.querySelectorAll("[data-part-del]").forEach(
+    (b) =>
+      (b.onclick = async () => {
+        const p = people.find((x) => x.id === Number(b.dataset.partDel));
+        if (!ask(`Teilnehmer „${p.name}“ entfernen?`)) return;
+        await quiet(act("DELETE", "/participants/" + p.id));
+        anwesenheit(view);
+      }),
+  );
+  view.querySelectorAll("[data-pres-pid]").forEach(
+    (b) =>
+      (b.onclick = async () => {
+        const on = b.getAttribute("aria-pressed") !== "true";
+        b.disabled = true;
+        try {
+          await api("PUT", "/presence", {
+            participant_id: Number(b.dataset.presPid),
+            day: b.dataset.presDay,
+            present: on,
+          });
+          b.setAttribute("aria-pressed", String(on));
+          b.classList.toggle("on", on);
+          b.textContent = on ? "✓" : "";
+          refreshPresenceCounts(view);
+        } catch (e) {
+          toast(e.message);
+        } finally {
+          b.disabled = false;
+        }
+      }),
+  );
 }
 
 // ---------- Einstellungen ----------
@@ -879,22 +1252,31 @@ async function einstellungen(view) {
       setHeader();
       toast("Gespeichert");
       einstellungen(view);
-    } catch (e) { /* Hinweis zeigt act() */ }
+    } catch (e) {
+      /* Hinweis zeigt act() */
+    }
   };
   const cf = $("#contactForm");
-  if (cf) cf.onsubmit = async (ev) => {
-    ev.preventDefault();
-    try {
-      EVENT = await act("PATCH", "/event/contact", formData(ev.target));
-      toast("Gespeichert");
-      einstellungen(view);
-    } catch (e) { /* Hinweis zeigt act() */ }
-  };
+  if (cf)
+    cf.onsubmit = async (ev) => {
+      ev.preventDefault();
+      try {
+        EVENT = await act("PATCH", "/event/contact", formData(ev.target));
+        toast("Gespeichert");
+        einstellungen(view);
+      } catch (e) {
+        /* Hinweis zeigt act() */
+      }
+    };
   $("#exportBtn").onclick = async () => {
     try {
       const data = await api("GET", "/export");
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-      const slug = EVENT.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "veranstaltung";
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: "application/json",
+      });
+      const slug =
+        EVENT.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") ||
+        "veranstaltung";
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `der-plan-${slug}-${fmtDay(new Date())}.json`;
@@ -910,8 +1292,10 @@ async function einstellungen(view) {
     ev.preventDefault();
     const file = ev.target.elements.file.files[0];
     if (!file) return toast("Bitte eine Datei wählen");
-    if (file.size > 5_000_000) return toast("Die Datei ist zu groß (maximal 5 MB)");
-    if (!ask(`Alle Daten von „${EVENT.name}“ durch die Datei ersetzen?`)) return;
+    if (file.size > 5_000_000)
+      return toast("Die Datei ist zu groß (maximal 5 MB)");
+    if (!ask(`Alle Daten von „${EVENT.name}“ durch die Datei ersetzen?`))
+      return;
     let data;
     try {
       data = JSON.parse(await file.text());
@@ -927,7 +1311,12 @@ async function einstellungen(view) {
     toast("Import abgeschlossen");
   };
   $("#deleteBtn").onclick = async () => {
-    if (!ask(`„${EVENT.name}“ endgültig löschen? Alle Daten und Links gehen verloren.`)) return;
+    if (
+      !ask(
+        `„${EVENT.name}“ endgültig löschen? Alle Daten und Links gehen verloren.`,
+      )
+    )
+      return;
     try {
       await act("DELETE", "/event");
     } catch (e) {
@@ -960,8 +1349,8 @@ function renderHome() {
       <p class="muted">Die Links werden an deine E-Mail-Adresse gesendet. Sie sind der einzige Zugang zur Veranstaltung. Bitte als Lesezeichen speichern.
         Eine Veranstaltung wird automatisch gelöscht, wenn sie ein Jahr lang nicht aufgerufen wird.</p>
       <form class="stack" id="createForm">
-        <label>Geheimwort <input name="secret" type="password" required autocomplete="off"></label>
-        <label>Name <input name="name" maxlength="120" required placeholder="z. B. DER PLAN Silvester 2027/28"></label>
+        <label>Geheimwort <input name="secret" type="password" required autocomplete="off" placeholder="Bitte beim Hoster erfragen."></label>
+        <label>Name <input name="name" maxlength="120" required placeholder="z. B. Gurtstagsparty 2028"></label>
         <label>Deine E-Mail-Adresse <input name="email" type="email" maxlength="254" required autocomplete="email"></label>
         <label class="check"><input type="checkbox" name="keep_email"> <span>Adresse speichern: Vor der automatischen Löschung bekomme ich einen Export per E-Mail. Ohne Haken wird die Adresse nach dem Versand nicht gespeichert.</span></label>
         <label>Von <input name="date_from" type="date"></label>
@@ -1000,7 +1389,8 @@ function renderHome() {
     const f = ev.target;
     const file = f.elements.file.files[0];
     if (!file) return toast("Bitte eine Datei wählen");
-    if (file.size > 5_000_000) return toast("Die Datei ist zu groß (maximal 5 MB)");
+    if (file.size > 5_000_000)
+      return toast("Die Datei ist zu groß (maximal 5 MB)");
     let data;
     try {
       data = JSON.parse(await file.text());
@@ -1008,7 +1398,12 @@ function renderHome() {
       return toast("Die Datei ist kein gültiges JSON");
     }
     try {
-      const res = await api("POST", "/import", { secret: f.elements.secret.value, email: f.elements.email.value, keep_email: f.elements.keep_email.checked, data });
+      const res = await api("POST", "/import", {
+        secret: f.elements.secret.value,
+        email: f.elements.email.value,
+        keep_email: f.elements.keep_email.checked,
+        data,
+      });
       sent(f, res.message);
     } catch (err) {
       toast(err.message);
@@ -1032,7 +1427,11 @@ async function openEvent() {
 async function start() {
   $("#brand").onclick = () => {
     if (!EVENT) return;
-    selectedMeal = null; editingWish = null; editingPart = null; editingList = null; editingShop = null;
+    selectedMeal = null;
+    editingWish = null;
+    editingPart = null;
+    editingList = null;
+    editingShop = null;
     window.scrollTo({ top: 0 });
     show(TABS[0][0]);
   };
@@ -1049,14 +1448,21 @@ async function start() {
   }
   document.addEventListener("click", onDocClick);
   document.addEventListener("keydown", (ev) => {
-    if (ev.key !== "Escape" || (editingShop === null && editingWish === null && editingList === null)) return;
+    if (
+      ev.key !== "Escape" ||
+      (editingShop === null && editingWish === null && editingList === null)
+    )
+      return;
     editingShop = editingWish = editingList = null;
     renderView($("#view")).catch(() => {});
   });
   setInterval(refreshIfIdle, 20000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshIfIdle(); });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshIfIdle();
+  });
   window.addEventListener("focus", refreshIfIdle);
 }
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator)
+  navigator.serviceWorker.register("sw.js").catch(() => {});
 start();

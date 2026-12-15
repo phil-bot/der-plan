@@ -43,6 +43,10 @@ body {
     sans-serif;
   background: var(--bg);
   color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 h1,
 h2,
@@ -168,6 +172,8 @@ h3 {
   display: none;
 }
 .view {
+  flex: 1 0 auto;
+  width: 100%;
   max-width: 960px;
   margin: 0 auto;
   padding: 16px;
@@ -326,6 +332,41 @@ form > .btn,
 .row > .btn {
   flex: 0 0 auto;
 }
+/* Eingabezeile mit Plus-Button: Felder teilen sich den Platz, der Button bleibt in derselben Zeile (auch auf dem Handy) */
+.row.nowrap {
+  flex-wrap: nowrap;
+}
+.row.nowrap > label {
+  flex: 1 1 0;
+}
+.row.nowrap > label.grow2 {
+  flex: 2 1 0;
+}
+.row.sep {
+  margin-top: var(--gap);
+  padding-top: var(--gap);
+  border-top: 1px solid var(--line);
+}
+/* Datumsfelder: iOS Safari zeichnet sie sonst mit eigener Mindestbreite und Höhe */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: var(--h);
+  text-align: left;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.3em;
+  margin: 0;
+  padding: 0;
+}
+input[type="date"]::-webkit-datetime-edit {
+  padding: 0;
+}
 
 /* Buttons: eine Größe, ein Radius für alle */
 .btn {
@@ -392,6 +433,13 @@ dialog.share-dialog {
   border-radius: var(--r-lg);
   background: var(--card);
   color: var(--ink);
+}
+.dialog-head {
+  margin-bottom: 0;
+  flex-wrap: nowrap;
+}
+.dialog-head .btn {
+  margin-left: auto;
 }
 dialog.share-dialog::backdrop {
   background: rgba(0, 0, 0, 0.4);
@@ -627,63 +675,80 @@ tfoot td {
 .share-link p {
   margin: 0;
 }
-.cal-title {
-  padding: 12px var(--gap-l) 0;
-  margin: 0 0 0.3rem;
+.share-link .grow {
+  flex: 1 1 auto;
 }
-.checks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-}
-.checks label {
-  flex-direction: row;
-  align-items: center;
-  color: var(--ink);
+.lbl {
   font-size: var(--fs-s);
+  color: var(--muted);
+}
+/* Link, Kopieren, Teilen und Neu-erstellen bilden immer eine Zeile, egal wie schmal das Display ist */
+.link-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--gap);
+}
+.link-row input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.link-row .btn {
   flex: 0 0 auto;
 }
-.amt {
-  font-variant-numeric: tabular-nums;
+
+/* Fußzeile */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px var(--gap-l);
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.foot:empty {
+  display: none;
+}
+
+/* Upload-Feld im Look der Buttons */
+.filepick {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.filepick .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+  border-style: dashed;
+}
+.filepick .btn span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.pos {
-  color: var(--accent);
+.filepick .btn.has-file {
+  border-style: solid;
+  border-color: var(--accent);
 }
-.neg {
-  color: var(--danger);
+.row.nowrap-file {
+  flex-wrap: nowrap;
+  align-items: center;
 }
-.pack h3 {
-  margin-top: 0.8rem;
+
+/* Name und Zeitraum: Name schmal in eigener Zeile, Von und Bis nebeneinander */
+.ev-form > label.name {
+  flex: 2 1 200px;
 }
-.toast {
-  position: fixed;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--ink);
-  color: var(--bg);
-  padding: var(--gap) 16px;
-  border-radius: var(--r);
-  z-index: 40;
+.ev-form > label.date {
+  flex: 1 1 0;
 }
-.error {
-  color: var(--danger);
-}
-.badge {
-  font-size: var(--fs-xs);
-}
-/* Mobilgeräte: Eingabefelder mit mindestens 16 px, sonst zoomt iOS beim Antippen hinein */
-@media (pointer: coarse), (max-width: 760px) {
-  input,
-  select,
-  textarea {
-    font-size: 16px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none !important;
-    animation: none !important;
+@media (max-width: 560px) {
+  .ev-form > label.name {
+    flex: 1 1 100%;
   }
 }

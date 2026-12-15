@@ -218,8 +218,6 @@ def _import(conn, data, target=None):
         c = _entry(c, "categories")
         cname = _text(c.get("name"), 80, "Kategoriename")
         mode = c.get("presence_mode") or "none"
-        if mode == "expense_day":  # alter Modus, entfällt: wer nicht dabei ist, wird nicht angewählt
-            mode = "none"
         if mode not in PRESENCE_MODES:
             raise TransferError(f"Unbekannte Anwesenheitsart „{mode}“ bei „{cname}“")
         members = [ref(x, pid, "Teilnehmer") for x in (c.get("participants") or [])]
@@ -240,7 +238,7 @@ def _import(conn, data, target=None):
 
     lists = data.get("wish_lists")
     if lists is None:
-        lists = ["Mitbringsel", "Wünsche", "Spiele"]
+        lists = []
     if not isinstance(lists, list):
         raise TransferError("Abschnitt „wish_lists“ muss eine Liste sein")
     lid = {}

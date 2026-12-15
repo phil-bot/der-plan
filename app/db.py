@@ -3,7 +3,6 @@
 Zugang nur über den Magic-Link (Token). Gespeichert wird der SHA-256-Hash.
 Beim Nur-Lesen-Link zusätzlich der Klartext, damit er in den Einstellungen dauerhaft angezeigt werden kann.
 Der Bearbeiten-Link wird nie im Klartext gespeichert.
-Bestehende Datenbanken aus älteren Versionen werden beim Start automatisch übernommen.
 """
 import datetime
 import hashlib
@@ -12,7 +11,7 @@ import os
 import secrets
 import sqlite3
 
-DEFAULT_LISTS = ["Mitbringsel", "Wünsche", "Spiele"]
+DEFAULT_LISTS = ["Mitbringsel", "Spiele"]  # nur für neue Veranstaltungen
 
 SCHEMA = """
 PRAGMA foreign_keys = ON;
@@ -105,98 +104,13 @@ CREATE TABLE IF NOT EXISTS presence (
 """
 
 
-def _table_exists(conn, name):
-    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone() is not None
-
-
-def _columns(conn, name):
-    return {r["name"] for r in conn.execute(f"PRAGMA table_info({name})")}
-
-
 def connect(path=None):
     path = path or os.environ.get("DB_PATH", "/data/app.db")
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    # Alte Tabellen, die umgebaut werden müssen, zuerst umbenennen
-    old = set()
-    if _table_exists(conn, "presence") and "day" not in _columns(conn, "presence"):
-        conn.execute("ALTER TABLE presence RENAME TO presence_old")
-        old.add("presence")
-    if _table_exists(conn, "wishes") and "list_id" not in _columns(conn, "wishes"):
-        conn.execute("ALTER TABLE wishes RENAME TO wishes_old")
-        old.add("wishes")
-    conn.commit()
     conn.executescript(SCHEMA)
-    _additive(conn)  # Spalten nachrüsten und Standardlisten sicherstellen (vor der Wunsch-Migration)
-    if "presence" in old:
-        _migrate_presence(conn)
-    if "wishes" in old:
-        _migrate_wishes(conn)
-    _derive_wish_kinds(conn)
     return conn
-
-
-def _derive_wish_kinds(conn):
-    """Die Art ergibt sich aus Person oder Gruppe: mit Zuweisung = Packliste, ohne = Wunsch.
-    Alte Angaben „Von wem?“ bei Wünschen entfallen. Mehrfach ausführbar."""
-    conn.execute("UPDATE wishes SET participant_id = NULL, group_name = '' WHERE kind = 'wish'")
-    conn.execute("UPDATE wishes SET kind = CASE WHEN participant_id IS NULL AND group_name = '' THEN 'wish' ELSE 'bring' END, "
-                 "done = CASE WHEN participant_id IS NULL AND group_name = '' THEN 0 ELSE done END")
-    conn.commit()
-
-
-def _migrate_presence(conn):
-    """Anwesenheitszeiträume (von/bis) werden zu einzelnen Tagen."""
-    for r in conn.execute("SELECT event_id, participant_id, date_from, date_to FROM presence_old").fetchall():
-        d = datetime.date.fromisoformat(r["date_from"])
-        end = datetime.date.fromisoformat(r["date_to"])
-        while d <= end:
-            conn.execute("INSERT OR IGNORE INTO presence (event_id, participant_id, day) VALUES (?, ?, ?)",
-                         (r["event_id"], r["participant_id"], d.isoformat()))
-            d += datetime.timedelta(days=1)
-    conn.execute("DROP TABLE presence_old")
-    conn.commit()
-
-
-def _migrate_wishes(conn):
-    """Alte Arten (Packliste, Mitbringsel, Wunsch, Spiel) werden zu den Listen."""
-    mapping = {"Wunsch": "Wünsche", "Mitbringsel": "Mitbringsel", "Packliste": "Mitbringsel", "Spiel": "Spiele"}
-    for r in conn.execute("SELECT event_id, kind, text, participant_id, done FROM wishes_old").fetchall():
-        lst = conn.execute("SELECT id FROM wish_lists WHERE event_id = ? AND name = ?",
-                           (r["event_id"], mapping.get(r["kind"], "Wünsche"))).fetchone()
-        wish_kind = "wish" if r["kind"] == "Wunsch" else "bring"
-        conn.execute("INSERT INTO wishes (event_id, list_id, kind, text, participant_id, done) VALUES (?, ?, ?, ?, ?, ?)",
-                     (r["event_id"], lst["id"], wish_kind, r["text"], r["participant_id"], r["done"]))
-    conn.execute("DROP TABLE wishes_old")
-    conn.commit()
-
-
-def _additive(conn):
-    """Spalten nachrüsten, die in älteren Versionen fehlen. Danach Standardlisten für alle Veranstaltungen."""
-    if "presence_mode" not in _columns(conn, "cost_categories"):
-        conn.execute("ALTER TABLE cost_categories ADD COLUMN presence_mode TEXT NOT NULL DEFAULT 'none'")
-    if "meal_id" not in _columns(conn, "shopping_items"):
-        conn.execute("ALTER TABLE shopping_items ADD COLUMN meal_id INTEGER REFERENCES meals(id) ON DELETE CASCADE")
-    if "cook_group" not in _columns(conn, "meals"):
-        conn.execute("ALTER TABLE meals ADD COLUMN cook_group TEXT NOT NULL DEFAULT ''")
-    if "details" not in _columns(conn, "meals"):
-        conn.execute("ALTER TABLE meals ADD COLUMN details TEXT NOT NULL DEFAULT ''")
-    if "group_name" not in _columns(conn, "wishes"):
-        conn.execute("ALTER TABLE wishes ADD COLUMN group_name TEXT NOT NULL DEFAULT ''")
-    if "last_access" not in _columns(conn, "events"):
-        conn.execute("ALTER TABLE events ADD COLUMN last_access TEXT NOT NULL DEFAULT ''")
-        conn.execute("UPDATE events SET last_access = date('now')")  # bestehende Veranstaltungen starten mit heute
-    if "contact_email" not in _columns(conn, "events"):
-        conn.execute("ALTER TABLE events ADD COLUMN contact_email TEXT NOT NULL DEFAULT ''")
-    if "token_plain" not in _columns(conn, "access_tokens"):
-        conn.execute("ALTER TABLE access_tokens ADD COLUMN token_plain TEXT NOT NULL DEFAULT ''")
-    if "kind" not in _columns(conn, "wishes"):
-        conn.execute("ALTER TABLE wishes ADD COLUMN kind TEXT NOT NULL DEFAULT 'bring'")
-    conn.execute("UPDATE cost_categories SET presence_mode = 'none' WHERE presence_mode = 'expense_day'")
-    for r in conn.execute("SELECT id FROM events").fetchall():
-        add_default_lists(conn, r["id"])
-    conn.commit()
 
 
 def add_default_lists(conn, eid):

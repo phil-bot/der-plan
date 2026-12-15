@@ -663,7 +663,6 @@ def wishes(ctx, _):
 def add_wish(ctx, _):
     d, conn, eid = ctx["body"], ctx["conn"], ctx["eid"]
     lid = own_id(conn, "wish_lists", eid, d.get("list_id"), "Liste")
-    who = participant_or_none(conn, eid, d.get("participant_id"))
     pid, grp = bringer(conn, eid, d.get("participant_id"), d.get("group_name"))
     conn.execute("INSERT INTO wishes (event_id, list_id, kind, text, participant_id, group_name) VALUES (?, ?, ?, ?, ?, ?)",
                  (eid, lid, wish_kind(pid, grp), text(d.get("text"), 200, "Text"), pid, grp))

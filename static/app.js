@@ -69,11 +69,33 @@ const ICONS = {
     "M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z",
   share:
     "M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z",
+  upload: "M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z",
+  copy:
+    "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
+  refresh:
+    "M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z",
 };
 const icon = (kind) =>
   `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="${ICONS[kind]}"/></svg>`;
 const ibtn = (kind, label, { type = "button", cls = "", attrs = "" } = {}) =>
   `<button type="${type}" class="btn icon ${cls}" ${attrs} aria-label="${esc(label)}" title="${esc(label)}">${icon(kind)}</button>`;
+
+// Eigenes Upload-Feld: sieht aus wie die Buttons, der echte Datei-Input bleibt unsichtbar
+function filePicker(text = "Datei wählen (.json)") {
+  return `<div class="filepick"><button type="button" class="btn ghost" data-pick data-text="${esc(text)}">${icon("upload")}<span>${esc(text)}</span></button><input type="file" name="file" accept=".json,application/json" hidden></div>`;
+}
+function wireFilePickers() {
+  document.querySelectorAll("[data-pick]").forEach((btn) => {
+    const input = btn.parentElement.querySelector("input[type=file]");
+    const label = btn.querySelector("span");
+    btn.onclick = () => input.click();
+    input.onchange = () => {
+      const f = input.files[0];
+      label.textContent = f ? f.name : btn.dataset.text;
+      btn.classList.toggle("has-file", !!f);
+    };
+  });
+}
 
 function toast(msg) {
   const t = $("#toast");
@@ -276,29 +298,38 @@ async function copyText(text, input) {
     return false;
   }
 }
-function linkBlock(title, url, note) {
+function linkBlock(title, url, note, extra = "") {
   const native =
     typeof navigator.share === "function"
-      ? '<button type="button" class="btn ghost" data-native data-allow-read>Teilen …</button>'
+      ? ibtn("share", "Teilen …", {
+          cls: "ghost",
+          attrs: "data-native data-allow-read",
+        })
       : "";
   return `<div class="share-link stack" data-title="${esc(title)}">
-    <label>${esc(title)} <input type="text" readonly value="${esc(url)}" data-allow-read></label>
+    <span class="lbl">${esc(title)}</span>
+    <div class="link-row"><input type="text" readonly value="${esc(url)}" aria-label="${esc(title)}" data-allow-read>${ibtn("copy", "Kopieren", { attrs: "data-copy data-allow-read" })}${native}${extra}</div>
     <p class="muted">${esc(note)}</p>
-    <div class="row"><button type="button" class="btn" data-copy data-allow-read>Kopieren</button>${native}</div>
-    <p class="muted" data-status aria-live="polite"></p>
   </div>`;
 }
 // Beide Links untereinander: im Teilen-Dialog der Kopfzeile und in den Einstellungen (ohne Popup)
 function shareHtml() {
   const write = ROLE === "write";
   const readUrl = write ? EVENT.read_url : currentLink();
+  const newBtn = write
+    ? ibtn(
+        "refresh",
+        readUrl ? "Neuen Lese-Link erstellen" : "Lese-Link erstellen",
+        { cls: "ghost", attrs: "data-new-read" },
+      )
+    : "";
   const parts = [];
   if (write)
     parts.push(
       linkBlock(
         "Bearbeiten-Link",
         currentLink(),
-        "Wer diesen Link hat, kann alles ändern. Nur an Personen weitergeben, die mitplanen sollen.",
+        "Volle Rechte. Nur an Mitplanende weitergeben.",
       ),
     );
   if (readUrl)
@@ -306,17 +337,16 @@ function shareHtml() {
       linkBlock(
         "Lese-Link",
         readUrl,
-        "Dieser Link zeigt alles, ändert aber nichts.",
+        write
+          ? "Nur ansehen. Ein neuer Link macht den alten ungültig."
+          : "Nur ansehen.",
+        newBtn,
       ),
     );
   else
     parts.push(
-      '<div class="share-link stack"><strong>Lese-Link</strong><p class="muted">Dieser Lese-Link wurde in einer älteren Version erzeugt und kann nicht mehr angezeigt werden. Erstelle einen neuen.</p></div>',
+      `<div class="share-link stack"><span class="lbl">Lese-Link</span><div class="link-row"><p class="muted grow">Älterer Lese-Link, nicht mehr anzeigbar. Erstelle einen neuen.</p>${newBtn}</div></div>`,
     );
-  if (write) {
-    parts.push(`<div class="row"><button type="button" class="btn ghost" data-new-read>${readUrl ? "Neuen Lese-Link erstellen" : "Lese-Link erstellen"}</button></div>
-      <p class="muted">Ein neuer Lese-Link macht den bisherigen ungültig.</p>`);
-  }
   return parts.join("");
 }
 function renderShare(container) {
@@ -324,13 +354,14 @@ function renderShare(container) {
   container.querySelectorAll(".share-link").forEach((box) => {
     const input = box.querySelector("input");
     if (!input) return;
-    const status = box.querySelector("[data-status]");
     input.addEventListener("focus", () => input.select());
     box.querySelector("[data-copy]").onclick = async () => {
       const ok = await copyText(input.value, input);
-      status.textContent = ok
-        ? "Link kopiert."
-        : "Kopieren ging nicht. Der Link ist markiert, bitte selbst kopieren.";
+      toast(
+        ok
+          ? "Link kopiert"
+          : "Kopieren ging nicht. Der Link ist markiert, bitte selbst kopieren.",
+      );
     };
     const native = box.querySelector("[data-native]");
     if (native)
@@ -364,9 +395,8 @@ async function openShareDialog() {
   const dlg = document.createElement("dialog");
   dlg.className = "share-dialog";
   dlg.innerHTML = `<form method="dialog" class="stack">
-    <h2>Teilen</h2>
+    <div class="card-head dialog-head"><h2>Teilen</h2>${ibtn("close", "Schließen", { type: "submit", cls: "ghost" })}</div>
     <div class="stack" data-share-body></div>
-    <div class="row">${ibtn("close", "Schließen", { type: "submit", cls: "ghost" })}</div>
   </form>`;
   document.body.append(dlg);
   dlg.addEventListener("close", () => dlg.remove());
@@ -649,7 +679,7 @@ async function einkauf(view) {
   <section class="card">
     <h2>Einkaufsliste</h2>
     <p class="muted">Artikel aus dem Essensplan stehen hier auch, mit dem Hinweis „aus Essen“. Abhaken gilt überall.</p>
-    <form class="row" id="shopForm">
+    <form class="row nowrap" id="shopForm">
       <label>Artikel <input name="name" maxlength="150" required></label>
       <label>Notiz / Menge <input name="note" maxlength="150"></label>
       ${ibtn("add", "Hinzufügen", { type: "submit" })}
@@ -1086,7 +1116,7 @@ async function anwesenheit(view) {
   <section class="card">
     <h2>Teilnehmer (Personen &amp; Familien)</h2>
     <p class="muted">Diese Liste wird überall verwendet: Kosten, Essen, Wünsche und Anwesenheit. Eine Familie kann als ein Teilnehmer geführt werden.</p>
-    <form class="row" id="partForm">
+    <form class="row nowrap" id="partForm">
       <label>Name <input name="name" maxlength="80" required placeholder="z. B. Anna oder Familie Müller"></label>
       <label>Gruppe (optional) <input name="group_name" maxlength="80" placeholder="z. B. Anna &amp; Ben"></label>
       ${ibtn("add", "Hinzufügen", { type: "submit" })}
@@ -1184,28 +1214,26 @@ async function anwesenheit(view) {
 // ---------- Einstellungen ----------
 async function einstellungen(view) {
   const write = ROLE === "write";
-  const left = Math.max(0, EVENT.days_left);
   const contact = write
     ? `<form class="row" id="contactForm">
         <label class="grow2">E-Mail für den Export vor der Löschung (optional) <input name="email" type="email" maxlength="254" autocomplete="email" value="${esc(EVENT.contact_email || "")}"></label>
         ${ibtn("save", "Speichern", { type: "submit" })}
       </form>
-      <p class="muted">${EVENT.has_contact_email ? "Vor der Löschung geht ein Export (JSON) an diese Adresse." : "Ohne Adresse wird die Veranstaltung ohne Export-Mail gelöscht."} Zum Entfernen das Feld leeren und speichern.</p>`
-    : `<p class="muted">${EVENT.has_contact_email ? "Für den Export vor der Löschung ist eine Adresse hinterlegt." : "Es ist keine Adresse für einen Export vor der Löschung hinterlegt."}</p>`;
+      <p class="muted">${EVENT.has_contact_email ? "Vor der Löschung geht ein Export an diese Adresse." : "Ohne Adresse wird ohne Export gelöscht."}</p>`
+    : `<p class="muted">${EVENT.has_contact_email ? "Vor der Löschung geht ein Export an die hinterlegte Adresse." : "Ohne Adresse wird ohne Export gelöscht."}</p>`;
   view.innerHTML = `
   <section class="card">
     <h2>Name und Zeitraum</h2>
-    <form class="row" id="evForm">
-      <label>Name <input name="name" maxlength="120" required value="${esc(EVENT.name)}"></label>
-      <label>Von <input name="date_from" type="date" value="${esc(EVENT.date_from)}"></label>
-      <label>Bis <input name="date_to" type="date" value="${esc(EVENT.date_to)}"></label>
+    <form class="row ev-form" id="evForm">
+      <label class="name">Name <input name="name" maxlength="120" required value="${esc(EVENT.name)}"></label>
+      <label class="date">Von <input name="date_from" type="date" value="${esc(EVENT.date_from)}"></label>
+      <label class="date">Bis <input name="date_to" type="date" value="${esc(EVENT.date_to)}"></label>
       ${ibtn("save", "Speichern", { type: "submit" })}
     </form>
     <p class="muted">Der Zeitraum bestimmt die Tage in Essensplan und Anwesenheit. Beide Daten angeben oder beide leer lassen.</p>
   </section>
   <section class="card">
     <h2>Teilen</h2>
-    <p class="muted">Der Bearbeiten-Link öffnet die Veranstaltung mit vollen Rechten. Der Lese-Link zeigt alles, ändert aber nichts.</p>
     <div class="stack" id="shareBox"></div>
   </section>
   <section class="card">
@@ -1216,28 +1244,21 @@ async function einstellungen(view) {
     <h3>Import in diese Veranstaltung</h3>
     <p class="muted">Ersetzt <strong>alle Daten</strong> dieser Veranstaltung durch den Inhalt einer Exportdatei. Vorher ggf. exportieren, denn das lässt sich nicht rückgängig machen.
       Eine neue Veranstaltung aus einer Datei legt man auf der Startseite an.</p>
-    <form class="row" id="importForm">
-      <label class="grow2">Exportdatei (.json) <input name="file" type="file" accept=".json,application/json" required></label>
+    <form class="row nowrap-file" id="importForm">
+      ${filePicker("Exportdatei wählen (.json)")}
       <button class="btn danger" type="submit">Daten ersetzen</button>
     </form>
   </section>
   <section class="card">
-    <h2>Automatische Löschung</h2>
-    <p>Zuletzt aufgerufen am <strong>${fmtDE(EVENT.last_access)}</strong>. Ohne weiteren Aufruf wird die Veranstaltung am <strong>${fmtDE(EVENT.delete_on)}</strong> gelöscht (noch <strong>${left} ${left === 1 ? "Tag" : "Tage"}</strong>).</p>
-    <p class="muted">Jeder Aufruf mit einem Link, auch mit dem Lese-Link, setzt die Frist auf ein Jahr zurück. Auch ein geöffneter Tab zählt als Aufruf.</p>
+    <h2>Löschung</h2>
+    <p>Automatische Löschung am <strong>${fmtDE(EVENT.delete_on)}</strong></p>
     ${contact}
-  </section>
-  <section class="card">
-    <h2>Veranstaltung löschen</h2>
-    <p class="muted">Löscht die Veranstaltung mit allen Daten und Zugangslinks sofort und endgültig.</p>
-    <button class="btn danger" type="button" id="deleteBtn">Veranstaltung löschen</button>
-  </section>
-  <section class="card">
-    <h2>Über DER PLAN</h2>
-    <p>Version <strong>${esc(EVENT.app_version || "unbekannt")}</strong></p>
-    <p><a href="${REPO_URL}" target="_blank" rel="noopener noreferrer">Quellcode und Hilfe auf GitHub</a></p>
+    <div class="row sep">
+      <button class="btn danger" type="button" id="deleteBtn">${icon("trash")}Jetzt endgültig löschen</button>
+    </div>
   </section>`;
   renderShare($("#shareBox"));
+  wireFilePickers();
 
   $("#evForm").onsubmit = async (ev) => {
     ev.preventDefault();
@@ -1331,6 +1352,21 @@ function renderGone() {
 function setHeader() {
   $("#who").textContent = EVENT.name + (ROLE === "read" ? " (nur lesen)" : "");
   $("#shareSlot").innerHTML = shareButton();
+  renderFooter();
+}
+// Fußzeile auf jeder Seite: Version (sobald bekannt), GitHub, Doku, Lizenz
+function renderFooter() {
+  const ext = (href, text) =>
+    `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+  const version = EVENT && EVENT.app_version ? `<span>Version ${esc(EVENT.app_version)}</span>` : "";
+  $("#foot").innerHTML = [
+    version,
+    ext(REPO_URL, "GitHub"),
+    ext(REPO_URL + "#readme", "Doku"),
+    ext(REPO_URL + "/blob/main/LICENSE", "Lizenz"),
+  ]
+    .filter(Boolean)
+    .join("");
 }
 function renderHome() {
   $("#who").textContent = "DER PLAN";
@@ -1360,12 +1396,13 @@ function renderHome() {
         <label>Geheimwort <input name="secret" type="password" required autocomplete="off"></label>
         <label>Deine E-Mail-Adresse <input name="email" type="email" maxlength="254" required autocomplete="email"></label>
         <label class="check"><input type="checkbox" name="keep_email"> <span>Adresse speichern: Vor der automatischen Löschung bekomme ich einen Export per E-Mail. Ohne Haken wird die Adresse nach dem Versand nicht gespeichert.</span></label>
-        <label>Exportdatei (.json) <input name="file" type="file" accept=".json,application/json" required></label>
+        <div class="stack"><span class="lbl">Exportdatei (.json)</span>${filePicker()}</div>
         <button class="btn" type="submit">Importieren und Links per E-Mail senden</button>
       </form>
     </section>
   </div>`;
 
+  wireFilePickers();
   const sent = (form, message) => {
     form.innerHTML = `<p>${esc(message)} Öffne den Link aus der E-Mail. Er enthält den Schreib-Link und den Lese-Link.</p>`;
   };
@@ -1460,3 +1497,4 @@ async function start() {
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("sw.js").catch(() => {});
 start();
+renderFooter();

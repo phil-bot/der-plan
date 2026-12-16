@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS participants (
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     group_name TEXT NOT NULL DEFAULT '',
+    factor REAL NOT NULL DEFAULT 1,
     UNIQUE (event_id, name)
 );
 CREATE TABLE IF NOT EXISTS cost_categories (
@@ -58,6 +59,28 @@ CREATE TABLE IF NOT EXISTS expenses (
     incurred_on TEXT NOT NULL DEFAULT (date('now')),
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS recipes (
+    id INTEGER PRIMARY KEY,
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    persons REAL NOT NULL CHECK (persons > 0),
+    link TEXT NOT NULL DEFAULT '',
+    details TEXT NOT NULL DEFAULT '',
+    UNIQUE (event_id, name)
+);
+CREATE TABLE IF NOT EXISTS recipe_items (
+    id INTEGER PRIMARY KEY,
+    recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+    amount REAL,
+    unit TEXT NOT NULL DEFAULT '',
+    name TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS shopping_checks (
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    amount REAL NOT NULL,
+    PRIMARY KEY (event_id, key)
+);
 CREATE TABLE IF NOT EXISTS meals (
     id INTEGER PRIMARY KEY,
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
@@ -67,7 +90,8 @@ CREATE TABLE IF NOT EXISTS meals (
     link TEXT NOT NULL DEFAULT '',
     details TEXT NOT NULL DEFAULT '',
     cook_id INTEGER REFERENCES participants(id) ON DELETE SET NULL,
-    cook_group TEXT NOT NULL DEFAULT ''
+    cook_group TEXT NOT NULL DEFAULT '',
+    recipe_id INTEGER REFERENCES recipes(id) ON DELETE SET NULL
 );
 CREATE TABLE IF NOT EXISTS shopping_items (
     id INTEGER PRIMARY KEY,
@@ -110,7 +134,20 @@ def connect(path=None):
     conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    add_missing_columns(conn)
     return conn
+
+
+def add_missing_columns(conn):
+    """Ergänzt neue Spalten in bestehenden Datenbanken."""
+    for table, column, ddl in (
+            ("participants", "factor", "REAL NOT NULL DEFAULT 1"),
+            ("meals", "recipe_id", "INTEGER REFERENCES recipes(id) ON DELETE SET NULL")):
+        if column not in [r[1] for r in conn.execute(f"PRAGMA table_info({table})")]:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+    # Links an Gerichten entfallen: sie wandern in die Notizen
+    conn.execute("UPDATE meals SET details = TRIM(details || char(10) || link, char(10)), link = '' WHERE link != ''")
+    conn.commit()
 
 
 def add_default_lists(conn, eid):
@@ -147,8 +184,7 @@ def touch_event(conn, eid, today=None):
     """Merkt den Tag des letzten Aufrufs. Höchstens ein Schreibzugriff pro Tag und Veranstaltung."""
     day = (today or datetime.date.today()).isoformat()
     cur = conn.execute("UPDATE events SET last_access = ? WHERE id = ? AND last_access < ?", (day, eid, day))
-    if cur.rowcount:
-        conn.commit()
+    conn.commit()  # auch ohne Treffer: sonst bleibt die Schreibsperre bestehen
 
 
 def read_link_token(conn, eid):
@@ -173,14 +209,19 @@ def create_event(conn, name, date_from="", date_to=""):
 def copy_structure(conn, src, dst):
     """Kopiert Teilnehmer, Kostenkategorien und Listen. Alles andere bleibt leer."""
     pmap = {}
-    for p in conn.execute("SELECT id, name, group_name FROM participants WHERE event_id = ? ORDER BY id", (src,)).fetchall():
-        cur = conn.execute("INSERT INTO participants (event_id, name, group_name) VALUES (?, ?, ?)",
-                           (dst, p["name"], p["group_name"]))
+    for p in conn.execute("SELECT id, name, group_name, factor FROM participants WHERE event_id = ? ORDER BY id", (src,)).fetchall():
+        cur = conn.execute("INSERT INTO participants (event_id, name, group_name, factor) VALUES (?, ?, ?, ?)",
+                           (dst, p["name"], p["group_name"], p["factor"]))
         pmap[p["id"]] = cur.lastrowid
     for c in conn.execute("SELECT * FROM cost_categories WHERE event_id = ?", (src,)).fetchall():
         parts = [pmap[x] for x in json.loads(c["participant_ids"]) if x in pmap]
         conn.execute("INSERT INTO cost_categories (event_id, name, participant_ids, presence_mode) VALUES (?, ?, ?, ?)",
                      (dst, c["name"], json.dumps(sorted(parts)), c["presence_mode"]))
+    for r in conn.execute("SELECT * FROM recipes WHERE event_id = ?", (src,)).fetchall():
+        rid = conn.execute("INSERT INTO recipes (event_id, name, persons, link, details) VALUES (?, ?, ?, ?, ?)",
+                           (dst, r["name"], r["persons"], r["link"], r["details"])).lastrowid
+        conn.execute("INSERT INTO recipe_items (recipe_id, amount, unit, name) "
+                     "SELECT ?, amount, unit, name FROM recipe_items WHERE recipe_id = ? ORDER BY id", (rid, r["id"]))
     conn.execute("DELETE FROM wish_lists WHERE event_id = ?", (dst,))
     for l in conn.execute("SELECT name, position FROM wish_lists WHERE event_id = ? ORDER BY position", (src,)).fetchall():
         conn.execute("INSERT INTO wish_lists (event_id, name, position) VALUES (?, ?, ?)", (dst, l["name"], l["position"]))

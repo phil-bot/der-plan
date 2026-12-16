@@ -170,7 +170,7 @@ def test_old_export_without_details_still_imports():
         m.pop("details", None)
     data["version"] = 5
     ok("POST", "/event/import", W, {"data": data})
-    assert all(m["details"] == "" for m in ok("GET", "/meals", W))
+    assert all(m["link"] == "" and (m["details"] == "" or m["details"].startswith("http")) for m in ok("GET", "/meals", W))
 
 
 def test_wish_kind_follows_person():
@@ -211,6 +211,27 @@ def test_list_management_in_wishes_tab():
     assert not any(w["text"] == "Lichterkette" for w in ok("GET", "/wishes", W))  # Einträge gehen mit
 
 
+def test_factor_recipe_quantities_and_checks():
+    conn = connect(os.environ["DB_PATH"])
+    eid = create_event(conn, "Rezepte", "2026-07-01", "2026-07-02")
+    w = new_token(conn, eid, "write")
+    ok("POST", "/participants", w, {"name": "Anna"})
+    kid = [p for p in ok("POST", "/participants", w, {"name": "Kind", "factor": "0,5"}) if p["name"] == "Kind"][0]
+    anna = [p for p in ok("GET", "/participants", w) if p["name"] == "Anna"][0]
+    rid = ok("POST", "/recipes", w, {"name": "Frühstück", "persons": 3,
+                                     "items": [{"amount": 300, "unit": "g", "name": "Butter"}]})[0]["id"]
+    meal = ok("POST", "/meals", w, {"day": "2026-07-01", "slot": "morgens", "recipe_id": rid})[0]
+    assert meal["description"] == "Frühstück" and meal["persons"] is None and meal["ingredients"][0]["quantity"] == ""
+    for p in (anna, kid):
+        ok("PUT", "/presence", w, {"participant_id": p["id"], "day": "2026-07-01", "present": True})
+    line = ok("GET", "/shopping", w)[0]
+    assert line["quantity"] == "150 g"
+    assert ok("PUT", "/shopping/ingredient", w, {"key": line["key"], "checked": True})[0]["checked"]
+    ok("POST", "/meals", w, {"day": "2026-07-01", "slot": "abends", "recipe_id": rid})
+    line = ok("GET", "/shopping", w)[0]
+    assert line["quantity"] == "300 g" and not line["checked"]
+
+
 def test_participant_edit_with_group():
     ok("POST", "/participants", W, {"name": "Testperson", "group_name": ""})
     p = person("Testperson")
@@ -222,7 +243,7 @@ def test_participant_edit_with_group():
 def test_export_import_roundtrip_and_replace():
     original = ok("GET", "/export", W)
     text = json.dumps(original)
-    assert "?t=" not in text and "@" not in text and "token" not in text.lower() and "recipe" not in text
+    assert "?t=" not in text and "@" not in text and "token" not in text.lower()
     assert original["format"] == "der-plan-export" and original["version"] == 6
 
     # Neue Veranstaltung aus Datei: nur mit Geheimwort und Mail

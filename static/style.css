@@ -616,8 +616,11 @@ select.cat-mode {
 }
 
 /* Kalender: erste Spalte samt Kopf- und Fußzelle bleibt beim seitlichen Scrollen stehen */
-.calendar-wrap {
+.cal-scroll {
   overflow-x: auto;
+}
+.calendar-wrap {
+  overflow: hidden;
   padding: 0;
 }
 table.cal {
@@ -752,3 +755,21 @@ tfoot td {
     flex: 1 1 100%;
   }
 }
+
+/* Essen: Kalenderfelder und Rezept-Editor */
+.row.end { justify-content: flex-end; }
+td[data-cell] { cursor: pointer; }
+.cell-add { width: 100%; justify-content: center; opacity: 0.6; }
+dialog.share-dialog { max-height: 90vh; overflow-y: auto; }
+[hidden] { display: none !important; }
+#ingAdd { margin-top: 8px; }
+
+/* Gericht als Kachel, Notiz-Links klein und klar davon getrennt */
+table.cal .item .linkbtn { display: block; width: 100%; text-align: left; font-weight: 600; text-decoration: none; color: inherit; }
+table.cal .item { border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; cursor: pointer; }
+table.cal .item:hover { border-color: currentColor; }
+a.note-link { font-size: 0.85em; font-weight: 400; white-space: nowrap; }
+.calendar-wrap .cal-title { padding: 10px 14px 0; }
+/* verdeckt den Spalt links neben der fixierten Spalte */
+table.cal thead th:first-child, table.cal tbody th, table.cal tfoot th { box-shadow: inset -1px 0 var(--line), -3px 0 0 var(--card); }
+table.cal thead th:first-child, table.cal tbody th, table.cal tfoot th { left: -1px; }

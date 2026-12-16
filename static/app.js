@@ -6,7 +6,7 @@ const TOKEN = new URLSearchParams(location.search).get("t") || "";
 let ROLE = "";
 let EVENT = null;
 let current = "kosten";
-let selectedMeal = null; // Gericht mit offenen Details
+let editingRecipe = null; // null, "new" oder Rezept-ID
 let editingWish = null; // Wunsch im Bearbeiten-Modus
 let editingPart = null; // Teilnehmer im Bearbeiten-Modus
 let catFormOpen = false; // Formular "Neue Kategorie" offen
@@ -243,7 +243,23 @@ function hasUnsavedInput(view) {
   });
 }
 let refreshing = false;
+// Nur dort, wo es Haken gibt: neu laden, sobald jemand etwas geändert hat
+const LIVE_TABS = ["einkauf", "wuensche"];
+let seenRevision = null;
+async function checkRevision() {
+  if (!EVENT || document.hidden || !LIVE_TABS.includes(current)) {
+    seenRevision = null; // beim nächsten Mal sicherheitshalber neu laden
+    return;
+  }
+  try {
+    const { revision } = await api("GET", "/revision");
+    if (revision !== seenRevision && (await refreshIfIdle())) seenRevision = revision;
+  } catch {
+    // Verbindung weg: beim nächsten Takt erneut versuchen
+  }
+}
 async function refreshIfIdle() {
+  if (current === "essen" && editingRecipe !== null) return;
   const view = $("#view");
   if (!EVENT || refreshing || document.hidden || !RENDERERS[current]) return;
   if (
@@ -255,7 +271,8 @@ async function refreshIfIdle() {
   if (
     focused &&
     view.contains(focused) &&
-    ["INPUT", "SELECT", "TEXTAREA"].includes(focused.tagName)
+    ["INPUT", "SELECT", "TEXTAREA"].includes(focused.tagName) &&
+    focused.type !== "checkbox"
   )
     return;
   if (hasUnsavedInput(view)) return; // nie etwas ersetzen, das gerade getippt wird
@@ -264,6 +281,7 @@ async function refreshIfIdle() {
   try {
     await renderView(view);
     window.scrollTo(0, y);
+    return true;
   } catch {
     // Verbindung weg oder Sitzung beendet: die nächste Aktion zeigt den Fehler
   } finally {
@@ -607,7 +625,14 @@ function whoFields(key, personField, groupField) {
 }
 
 // ---------- Einkauf (große Liste: allgemeine Artikel und Artikel aus dem Essensplan) ----------
+const fmtNum = (n) => (n === null ? "" : String(n).replace(".", ","));
+function ingredientRow(i) {
+  return `<li class="${i.checked ? "done" : ""}">
+    <input type="checkbox" data-ing-check="${esc(i.key)}" ${i.checked ? "checked" : ""} aria-label="${esc(i.name)} erledigt">
+    <span class="main">${esc(i.name)}${i.quantity ? ` <span class="muted">· ${esc(i.quantity)}</span>` : ""}<br><span class="tag">aus Rezept: ${esc(i.from.join(", "))}</span>${i.open ? ' <span class="muted">Menge unvollständig, Anwesenheit fehlt</span>' : ""}</span></li>`;
+}
 function shopRow(i, withOrigin = true) {
+  if (i.key !== undefined) return ingredientRow(i);
   if (editingShop === i.id) return shopEdit(i);
   const origin =
     withOrigin && i.meal_id
@@ -627,6 +652,13 @@ function shopEdit(i) {
   </form></li>`;
 }
 function wireShop(view, reload) {
+  view.querySelectorAll("[data-ing-check]").forEach(
+    (c) =>
+      (c.onchange = async () => {
+        await quiet(act("PUT", "/shopping/ingredient", { key: c.dataset.ingCheck, checked: c.checked }));
+        reload();
+      }),
+  );
   view.querySelectorAll("[data-shop-check]").forEach(
     (c) =>
       (c.onchange = async () => {
@@ -696,43 +728,161 @@ async function einkauf(view) {
 
 // ---------- Essen (Kalender, Einkaufsliste je Gericht) ----------
 function mealCell(m) {
-  const picked = m.id === selectedMeal;
-  return `<div class="item ${picked ? "picked" : ""}">
-    <button type="button" class="linkbtn" data-meal="${m.id}" data-allow-read aria-pressed="${picked}">${esc(m.description)}</button>
+  return `<div class="item">
+    <button type="button" class="linkbtn" data-meal="${m.id}" data-allow-read>${esc(m.description)}</button>
     ${m.cook_name ? `<div class="muted">Koch: ${esc(m.cook_name)}</div>` : ""}
-    ${m.items.length ? `<div class="muted">${m.items.length} Einkaufsartikel</div>` : ""}
+    ${m.details ? `<div class="muted">${linkify(m.details)}</div>` : ""}
   </div>`;
 }
-function mealDetail(m, days, people) {
-  return `
-  <section class="card" aria-labelledby="mealTitle">
-    <h2 id="mealTitle">${esc(m.description)} <span class="muted">· ${esc(dayLabel(m.day))} · ${esc(slotName(m.slot))}</span></h2>
-    <form class="stack" id="mealEdit">
+const linkify = (t) =>
+  esc(t).replace(/https?:\/\/[^\s<]+/g, (u) => {
+    const host = u.replace(/^https?:\/\/(www\.)?/, "").split(/[\/?#]/)[0];
+    return `<a class="note-link" href="${u}" title="${u}" target="_blank" rel="noopener">↗ ${host}</a>`;
+  });
+const recipeSelect = (recipes, selected) =>
+  `<label>Rezept <select name="recipe_id"><option value="">– ohne –</option>${recipes.map((r) => `<option value="${r.id}" ${r.id === selected ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>`;
+// Zutaten werden nur angezeigt; gepflegt werden sie im Rezept
+function recipeInfo(meal, recipe) {
+  if (!recipe) return "";
+  const saved = meal && meal.recipe_id === recipe.id;
+  let body = "";
+  if (!saved) body = '<p class="muted">Die Mengen erscheinen nach dem Speichern.</p>';
+  else if (meal.persons === null)
+    body = `<p class="muted">Für diesen Tag ist noch niemand anwesend. Trage zuerst die Anwesenheit ein.</p>
+      <ul class="list">${meal.ingredients.map((i) => `<li>${esc(i.name)}</li>`).join("")}</ul>`;
+  else
+    body = `<p class="muted">Für ${fmtNum(Math.round(meal.persons * 100) / 100)} Personen (mit Faktor)</p>
+      <ul class="list">${meal.ingredients.map((i) => `<li><span class="main">${esc(i.name)}${i.quantity ? ` <span class="muted">· ${esc(i.quantity)}</span>` : ""}</span></li>`).join("")}</ul>`;
+  return `${body}
+    ${recipe.details ? `<p>${linkify(recipe.details)}</p>` : ""}
+    ${recipe.link ? `<p><a href="${esc(recipe.link)}" target="_blank" rel="noopener">Zum Rezept</a></p>` : ""}`;
+}
+function openMealDialog(view, { meal, day, slot, days, people, recipes }) {
+  const read = ROLE === "read";
+  const dlg = document.createElement("dialog");
+  dlg.className = "share-dialog";
+  dlg.innerHTML = `<form class="stack">
+    <div class="card-head dialog-head"><h2>${meal ? "Gericht" : "Neues Gericht"}</h2></div>
+    <div class="row">
+      <label>Tag ${daySelect("day", days, meal ? meal.day : day)}</label>
+      <label>Mahlzeit <select name="slot">${SLOTS.map(([k, v]) => `<option value="${k}" ${k === (meal ? meal.slot : slot) ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+    </div>
+    ${recipeSelect(recipes, meal ? meal.recipe_id : null)}
+    <label data-name>Gericht <input name="description" maxlength="300" value="${meal ? esc(meal.description) : ""}"></label>
+    <label>Wer kocht? <select name="who">${whoOptions(people, meal ? cookKey(meal) : null, "–")}</select></label>
+    <label>Notizen <textarea name="details" rows="3" maxlength="2000">${meal ? esc(meal.details) : ""}</textarea></label>
+    <div data-info></div>
+    <div class="row end">
+      ${meal && !read ? '<button type="button" class="btn danger" data-del>Löschen</button>' : ""}
+      <button type="button" class="btn ghost" data-close>${read ? "Schließen" : "Abbrechen"}</button>
+      ${read ? "" : '<button type="submit" class="btn">Speichern</button>'}
+    </div>
+  </form>`;
+  document.body.append(dlg);
+  const form = dlg.querySelector("form");
+  const select = form.elements.recipe_id;
+  const current = () => recipes.find((r) => r.id === Number(select.value));
+  const update = () => {
+    dlg.querySelector("[data-name]").hidden = Boolean(current());
+    form.elements.description.required = !current();
+    dlg.querySelector("[data-info]").innerHTML = recipeInfo(meal, current());
+  };
+  select.onchange = () => {
+    if (!current() && meal && meal.recipe) form.elements.description.value = "";
+    update();
+  };
+  update();
+  if (read) form.querySelectorAll("input, select, textarea").forEach((el) => (el.disabled = true));
+  const done = () => {
+    dlg.close();
+    essen(view);
+  };
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.querySelector("[data-close]").onclick = () => dlg.close();
+  form.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const { who, ...data } = formData(form);
+    const recipe = current();
+    // Mit Rezept heißt das Gericht wie das Rezept
+    if (recipe) data.description = meal && meal.recipe_id === recipe.id ? meal.description : recipe.name;
+    const ok = await quiet(act(meal ? "PATCH" : "POST", meal ? "/meals/" + meal.id : "/meals", { ...data, ...whoFields(who, "cook_id", "cook_group") }));
+    if (ok) done();
+  };
+  const del = dlg.querySelector("[data-del]");
+  if (del)
+    del.onclick = async () => {
+      const extra = meal.items.length ? " Seine Einkaufsartikel werden mit gelöscht." : "";
+      if (!ask(`Gericht „${meal.description}“ löschen?${extra}`)) return;
+      if (await quiet(act("DELETE", "/meals/" + meal.id))) done();
+    };
+  dlg.showModal();
+}
+const ingredientInputs = (i = {}) => `<div class="row nowrap" data-ing>
+    <label class="mini">Menge <input data-f="amount" inputmode="decimal" value="${fmtNum(i.amount ?? null)}"></label>
+    <label class="mini">Einheit <input data-f="unit" maxlength="20" list="units" value="${esc(i.unit || "")}"></label>
+    <label>Zutat <input data-f="name" maxlength="150" value="${esc(i.name || "")}"></label>
+    <button type="button" class="btn danger icon" data-ing-del aria-label="Zutat entfernen" title="Entfernen">${icon("trash")}</button>
+  </div>`;
+function recipeCard(recipes) {
+  const r = recipes.find((x) => x.id === editingRecipe) || (editingRecipe === "new" ? { name: "", persons: 4, link: "", details: "", items: [{}] } : null);
+  const form = r
+    ? `<form class="stack" id="recipeForm">
       <div class="row">
-        <label class="grow2">Gericht <input name="description" maxlength="300" required value="${esc(m.description)}"></label>
-        <label class="grow2">Link (https://) <input name="link" type="url" maxlength="500" value="${esc(m.link)}"></label>
+        <label class="grow2">Name <input name="name" maxlength="150" required value="${esc(r.name)}" placeholder="z. B. Frühstück"></label>
+        <label class="mini">Für Personen <input name="persons" inputmode="decimal" required value="${fmtNum(r.persons)}"></label>
       </div>
-      <div class="row">
-        <label>Details <textarea name="details" rows="4" maxlength="2000" placeholder="z. B. Rezept, Zutaten, Hinweise">
-${esc(m.details)}</textarea></label>
+      <div>
+        <div id="ingredients">${r.items.map(ingredientInputs).join("")}</div>
+        <button type="button" class="btn ghost" id="ingAdd">+ Zutat hinzufügen</button>
       </div>
-      <div class="row">
-        <label class="mini">Tag ${daySelect("day", days, m.day)}</label>
-        <label class="mini">Mahlzeit <select name="slot">${SLOTS.map(([k, v]) => `<option value="${k}" ${k === m.slot ? "selected" : ""}>${v}</option>`).join("")}</select></label>
-        <label class="mini">Wer kocht? <select name="who">${whoOptions(people, cookKey(m), "–")}</select></label>
-        ${ibtn("save", "Speichern", { type: "submit" })}
-        <button class="btn danger icon" type="button" id="mealDel" aria-label="Gericht löschen" title="Gericht löschen">${icon("trash")}</button>
+      <datalist id="units">${["g", "kg", "ml", "l", "Stück", "EL", "TL", "Pck.", "Prise"].map((u) => `<option value="${u}">`).join("")}</datalist>
+      <div class="row"><label>Link (https://) <input name="link" type="url" maxlength="500" value="${esc(r.link)}"></label></div>
+      <div class="row"><label>Beschreibung <textarea name="details" rows="3" maxlength="2000">${esc(r.details)}</textarea></label></div>
+      <div class="row end">
+        ${r.id ? '<button type="button" class="btn danger" id="recipeDel">Löschen</button>' : ""}
+        <button type="button" class="btn ghost" id="recipeCancel">Abbrechen</button>
+        <button type="submit" class="btn">Speichern</button>
       </div>
-    </form>
-    <h3>Einkaufsliste für dieses Gericht</h3>
-    <ul class="list">${m.items.map((i) => shopRow(i, false)).join("") || '<li class="muted">Noch keine Artikel.</li>'}</ul>
-    <form class="row" id="mealItem">
-      <label class="grow2">Artikel <input name="name" maxlength="150" required></label>
-      <label class="narrow">Notiz / Menge <input name="note" maxlength="150"></label>
-      ${ibtn("add", "Artikel hinzufügen", { type: "submit" })}
-    </form>
-    <p class="muted">Die Artikel stehen auch in der Einkaufsliste, dort mit dem Hinweis „aus Essen“.</p>
+    </form>`
+    : `<button type="button" class="btn" id="recipeNew">Neues Rezept</button>`;
+  return `<section class="card">
+    <h2>Rezepte</h2>
+    <ul class="list">${recipes.map((x) => `<li><span class="main">${esc(x.name)} <span class="muted">· für ${fmtNum(x.persons)} Personen · ${x.items.length} Zutaten</span></span><button type="button" class="btn ghost icon" data-recipe="${x.id}" aria-label="${esc(x.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></li>`).join("") || '<li class="muted">Noch keine Rezepte.</li>'}</ul>
+    ${form}
   </section>`;
+}
+function wireRecipes(view, recipes) {
+  const open = (v) => {
+    editingRecipe = v;
+    essen(view);
+  };
+  view.querySelectorAll("[data-recipe]").forEach((b) => (b.onclick = () => open(Number(b.dataset.recipe))));
+  if ($("#recipeNew")) $("#recipeNew").onclick = () => open("new");
+  const form = $("#recipeForm");
+  if (!form) return;
+  const wireDel = () => form.querySelectorAll("[data-ing-del]").forEach((b) => (b.onclick = () => b.closest("[data-ing]").remove()));
+  wireDel();
+  $("#ingAdd").onclick = () => {
+    $("#ingredients").insertAdjacentHTML("beforeend", ingredientInputs());
+    wireDel();
+  };
+  $("#recipeCancel").onclick = () => open(null);
+  form.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const items = [...form.querySelectorAll("[data-ing]")]
+      .map((row) => Object.fromEntries([...row.querySelectorAll("[data-f]")].map((i) => [i.dataset.f, i.value.trim()])))
+      .filter((i) => i.name || i.amount);
+    const isNew = editingRecipe === "new";
+    const ok = await quiet(act(isNew ? "POST" : "PUT", isNew ? "/recipes" : `/recipes/${editingRecipe}`, { ...formData(form), items }));
+    if (ok) open(null);
+  };
+  if ($("#recipeDel"))
+    $("#recipeDel").onclick = async () => {
+      const r = recipes.find((x) => x.id === editingRecipe);
+      if (!ask(`Rezept „${r.name}“ löschen? Die Essen bleiben, ihre Zutaten aus dem Rezept entfallen.`)) return;
+      await quiet(act("DELETE", `/recipes/${r.id}`));
+      open(null);
+    };
 }
 async function essen(view) {
   const days = daysOf(EVENT);
@@ -740,92 +890,46 @@ async function essen(view) {
     view.innerHTML = noDatesCard();
     return;
   }
-  const [meals, people] = await Promise.all([
+  const [meals, people, recipes] = await Promise.all([
     api("GET", "/meals"),
     api("GET", "/participants"),
+    api("GET", "/recipes"),
   ]);
-  const sel = meals.find((m) => m.id === selectedMeal) || null;
-  if (!sel) selectedMeal = null;
   view.innerHTML = `
-  <section class="card">
-    <h2>Gericht hinzufügen</h2>
-    <form class="row" id="mealForm">
-      <label class="mini">Tag ${daySelect("day", days, days[0])}</label>
-      <label class="mini">Mahlzeit <select name="slot">${SLOTS.map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
-      <label class="mini">Wer kocht? <select name="who">${whoOptions(people, null, "–")}</select></label>
-      <label class="grow2">Gericht <input name="description" maxlength="300" required></label>
-      <label class="mini">Link (https://) <input name="link" type="url" maxlength="500"></label>
-      ${ibtn("add", "Hinzufügen", { type: "submit" })}
-    </form>
-  </section>
   <section class="card calendar-wrap" aria-label="Essensplan als Kalender">
     <h2 class="cal-title">Essensplan</h2>
-    <p class="muted" style="padding:0 14px">Tage untereinander, Mahlzeiten nebeneinander. Tippe ein Gericht an, um Details, Koch und Einkaufsliste zu sehen.</p>
-    <table class="cal">
+    <p class="muted" style="padding:0 14px">Tippe auf + für ein neues Gericht oder auf ein Gericht, um es zu ändern.</p>
+    <div class="cal-scroll"><table class="cal">
       <thead><tr><th scope="col">Tag</th>${SLOTS.map(([, v]) => `<th scope="col">${v}</th>`).join("")}</tr></thead>
       <tbody>${days
         .map(
           (d) =>
             `<tr><th scope="row">${dayLabel(d)}</th>${SLOTS.map(
-              ([k]) =>
-                `<td>${meals
+              ([k, v]) =>
+                `<td data-cell="${d}|${k}">${meals
                   .filter((m) => m.day === d && m.slot === k)
                   .map(mealCell)
-                  .join("")}</td>`,
+                  .join("")}<button type="button" class="btn ghost cell-add" aria-label="${v} am ${dayLabel(d)} hinzufügen">+</button></td>`,
             ).join("")}</tr>`,
         )
         .join("")}</tbody>
-    </table>
+    </table></div>
   </section>
-  ${sel ? mealDetail(sel, days, people) : ""}`;
+  ${recipeCard(recipes)}`;
+  wireRecipes(view, recipes);
 
-  $("#mealForm").onsubmit = async (ev) => {
-    ev.preventDefault();
-    const { who, ...rest } = formData(ev.target);
-    await quiet(
-      act("POST", "/meals", {
-        ...rest,
-        ...whoFields(who, "cook_id", "cook_group"),
-      }),
-    );
-    essen(view);
-  };
-  view.querySelectorAll("[data-meal]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        const id = Number(b.dataset.meal);
-        selectedMeal = id === selectedMeal ? null : id;
-        essen(view);
+  // Klick irgendwo ins Feld: Gericht öffnen oder neu anlegen
+  view.querySelectorAll("[data-cell]").forEach(
+    (td) =>
+      (td.onclick = (ev) => {
+        if (ev.target.closest("a")) return;
+        const item = ev.target.closest(".item");
+        const id = item && Number(item.querySelector("[data-meal]").dataset.meal);
+        const [day, slot] = td.dataset.cell.split("|");
+        if (!id && ROLE === "read") return;
+        openMealDialog(view, { meal: meals.find((m) => m.id === id), day, slot, days, people, recipes });
       }),
   );
-  if (sel) {
-    $("#mealEdit").onsubmit = async (ev) => {
-      ev.preventDefault();
-      const { who, ...rest } = formData(ev.target);
-      await quiet(
-        act("PATCH", "/meals/" + sel.id, {
-          ...rest,
-          ...whoFields(who, "cook_id", "cook_group"),
-        }),
-      );
-      essen(view);
-    };
-    $("#mealDel").onclick = async () => {
-      if (
-        !ask(`Gericht „${sel.description}“ und seine Einkaufsartikel löschen?`)
-      )
-        return;
-      await quiet(act("DELETE", "/meals/" + sel.id));
-      selectedMeal = null;
-      essen(view);
-    };
-    $("#mealItem").onsubmit = async (ev) => {
-      ev.preventDefault();
-      await quiet(act("POST", `/meals/${sel.id}/items`, formData(ev.target)));
-      essen(view);
-    };
-    wireShop(view, () => essen(view));
-  }
 }
 
 // ---------- Listen (ein Unterreiter je Liste, Packliste und Wünsche) ----------
@@ -1088,12 +1192,13 @@ async function wuensche(view) {
 // ---------- Teilnehmer & Anwesenheit ----------
 function partRow(p) {
   if (p.id !== editingPart) {
-    return `<li><span class="main">${esc(p.name)}${p.group_name ? `<br><span class="muted">${esc(p.group_name)}</span>` : ""}</span>
+    return `<li><span class="main">${esc(p.name)}${p.factor !== 1 ? ` <span class="muted">· Faktor ${fmtNum(p.factor)}</span>` : ""}${p.group_name ? `<br><span class="muted">${esc(p.group_name)}</span>` : ""}</span>
       <button class="btn ghost icon" data-part-edit="${p.id}" aria-label="${esc(p.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></li>`;
   }
   return `<li><form class="row" data-part-form="${p.id}" style="flex:1">
       <label>Name <input name="name" maxlength="80" required value="${esc(p.name)}"></label>
       <label>Gruppe (optional) <input name="group_name" maxlength="80" value="${esc(p.group_name)}"></label>
+      <label class="mini">Faktor <input name="factor" inputmode="decimal" required value="${fmtNum(p.factor)}"></label>
       <button class="btn danger icon" data-part-del="${p.id}" aria-label="${esc(p.name)} entfernen" title="Entfernen">${icon("trash")}</button>
       ${ibtn("save", "Speichern", { type: "submit" })}
     </form></li>`;
@@ -1115,10 +1220,11 @@ async function anwesenheit(view) {
   const peopleCard = `
   <section class="card">
     <h2>Teilnehmer (Personen &amp; Familien)</h2>
-    <p class="muted">Diese Liste wird überall verwendet: Kosten, Essen, Wünsche und Anwesenheit. Eine Familie kann als ein Teilnehmer geführt werden.</p>
+    <p class="muted">Diese Liste wird überall verwendet: Kosten, Essen, Wünsche und Anwesenheit. Eine Familie kann als ein Teilnehmer geführt werden. Der Faktor zählt bei Kosten und Mengen (z. B. Kind 0,5, Familie 2,5).</p>
     <form class="row nowrap" id="partForm">
       <label>Name <input name="name" maxlength="80" required placeholder="z. B. Anna oder Familie Müller"></label>
       <label>Gruppe (optional) <input name="group_name" maxlength="80" placeholder="z. B. Anna &amp; Ben"></label>
+      <label class="mini">Faktor <input name="factor" inputmode="decimal" value="1"></label>
       ${ibtn("add", "Hinzufügen", { type: "submit" })}
     </form>
     <ul class="list" style="margin-top:12px">${people.map(partRow).join("") || '<li class="muted">Noch keine Teilnehmer.</li>'}</ul>
@@ -1127,7 +1233,7 @@ async function anwesenheit(view) {
   <section class="card calendar-wrap" aria-label="Anwesenheit als Kalender">
     <h2 class="cal-title">Anwesenheit</h2>
     <p class="muted" style="padding:0 14px">Ein Tippen auf ein Feld schaltet die Anwesenheit dieses Tages um.</p>
-    <table class="cal">
+    <div class="cal-scroll"><table class="cal">
       <thead><tr><th scope="col">Teilnehmer</th>${days.map((d) => `<th scope="col">${dayLabel(d)}</th>`).join("")}</tr></thead>
       <tbody>${
         people
@@ -1144,7 +1250,7 @@ async function anwesenheit(view) {
           .join("") || '<tr><td class="muted">Noch keine Teilnehmer.</td></tr>'
       }</tbody>
       <tfoot><tr><th scope="row">Anwesend</th>${days.map((d) => `<td class="count" data-day="${d}">${people.filter((p) => here.has(`${p.id}|${d}`)).length}</td>`).join("")}</tr></tfoot>
-    </table>
+    </table></div>
   </section>`;
   view.innerHTML = peopleCard + (days.length ? calendar : noDatesCard());
 
@@ -1458,7 +1564,6 @@ async function openEvent() {
 async function start() {
   $("#brand").onclick = () => {
     if (!EVENT) return;
-    selectedMeal = null;
     editingWish = null;
     editingPart = null;
     editingList = null;
@@ -1487,7 +1592,7 @@ async function start() {
     editingShop = editingWish = editingList = null;
     renderView($("#view")).catch(() => {});
   });
-  setInterval(refreshIfIdle, 20000);
+  setInterval(checkRevision, 3000);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) refreshIfIdle();
   });

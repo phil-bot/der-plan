@@ -19,10 +19,13 @@ from pathlib import Path
 from urllib.parse import urlparse, unquote
 
 from app import mail, retention, transfer
+from app.recipes import day_persons, recipes_list, scaled, amount_text, shopping_ingredients
 from app.costs import balances, settle, participants_json
 from app.db import connect, resolve, new_token, create_event, copy_structure, touch_event, read_link_token, revoke_read_tokens
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
+BOOT = str(int(time.time()))  # nach Neustart laden alle Clients einmal neu
+REVISIONS = {}  # event_id -> Anzahl Änderungen seit dem Start
 ROUTES = []  # (method, regex, handler, auth, write, body_limit)
 LOCK = threading.Lock()  # eine SQLite-Verbindung für alle Anfragen
 MEAL_SLOTS = ("morgens", "mittags", "abends", "kuchen")
@@ -32,7 +35,7 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_BODY = 1_000_000
 MAX_IMPORT_BODY = 6_000_000
 # Tabellen, deren IDs bei Zuordnungen geprüft werden
-OWNED = {"participants", "wish_lists", "cost_categories", "meals"}
+OWNED = {"participants", "wish_lists", "cost_categories", "meals", "recipes"}
 
 
 class ApiError(Exception):
@@ -135,6 +138,16 @@ def own_id(conn, table, eid, value, what, required=True):
         raise ApiError(400, f"Ungültige Auswahl: {what}")
     if not conn.execute(f"SELECT 1 FROM {table} WHERE id = ? AND event_id = ?", (n, eid)).fetchone():
         raise ApiError(400, f"{what} gehört nicht zu dieser Veranstaltung")
+    return n
+
+
+def number(value, field, minimum, maximum):
+    try:
+        n = float(str(value).replace(",", "."))
+    except ValueError:
+        raise ApiError(400, f"{field}: Zahl erwartet")
+    if not minimum <= n <= maximum:
+        raise ApiError(400, f"{field} muss zwischen {minimum} und {maximum} liegen")
     return n
 
 
@@ -308,9 +321,14 @@ def export_route(ctx, _):
     return transfer.export_event(ctx["conn"], ctx["eid"])
 
 
+@route("GET", r"/api/revision")
+def revision(ctx, _):
+    return {"revision": f"{BOOT}-{REVISIONS.get(ctx['eid'], 0)}"}
+
+
 # ---------- Teilnehmer (einzige Personenliste) ----------
 def participants_list(conn, eid):
-    return rows(conn, "SELECT id, name, group_name FROM participants WHERE event_id = ? "
+    return rows(conn, "SELECT id, name, group_name, factor FROM participants WHERE event_id = ? "
                       "ORDER BY group_name, name", (eid,))
 
 
@@ -323,8 +341,9 @@ def get_participants(ctx, _):
 def add_participant(ctx, _):
     d, conn = ctx["body"], ctx["conn"]
     try:
-        conn.execute("INSERT INTO participants (event_id, name, group_name) VALUES (?, ?, ?)",
-                     (ctx["eid"], text(d.get("name"), 80, "Name"), str(d.get("group_name", "")).strip()[:80]))
+        conn.execute("INSERT INTO participants (event_id, name, group_name, factor) VALUES (?, ?, ?, ?)",
+                     (ctx["eid"], text(d.get("name"), 80, "Name"), str(d.get("group_name", "")).strip()[:80],
+                      number(d.get("factor") or 1, "Faktor", 0, 100)))
     except sqlite3.IntegrityError:
         raise ApiError(400, "Diesen Teilnehmer gibt es schon.")
     conn.commit()
@@ -335,6 +354,9 @@ def add_participant(ctx, _):
 def update_participant(ctx, match):
     d, conn, eid = ctx["body"], ctx["conn"], ctx["eid"]
     pid = own_id(conn, "participants", eid, match.group(1), "Teilnehmer")
+    if d.get("factor") not in (None, ""):
+        factor = number(d["factor"], "Faktor", 0, 100)
+        conn.execute("UPDATE participants SET factor = ? WHERE id = ? AND event_id = ?", (factor, pid, eid))
     try:
         conn.execute("UPDATE participants SET name = ?, group_name = ? WHERE id = ? AND event_id = ?",
                      (text(d.get("name"), 80, "Name"), str(d.get("group_name", "")).strip()[:80], pid, eid))
@@ -375,7 +397,8 @@ def cost_state(conn, eid):
     exps = rows(conn, "SELECT id, category_id, payer_id, description, amount_cents, incurred_on "
                       "FROM expenses WHERE event_id = ? ORDER BY incurred_on, id", (eid,))
     cat_map = {c["id"]: {"participants": c["participant_ids"], "presence_mode": c["presence_mode"]} for c in cats}
-    bal = balances([p["id"] for p in people], cat_map, exps, presence_map(conn, eid))
+    bal = balances([p["id"] for p in people], cat_map, exps, presence_map(conn, eid),
+                   {p["id"]: p["factor"] for p in people})
     names = {p["id"]: p["name"] for p in people}
     return {
         "persons": people,
@@ -466,7 +489,21 @@ SHOP_SQL = ("SELECT s.id, s.name, s.note, s.checked, s.meal_id, m.day AS meal_da
 
 
 def shopping_list(conn, eid):
-    return rows(conn, SHOP_SQL, (eid,))
+    return rows(conn, SHOP_SQL, (eid,)) + shopping_ingredients(conn, eid)
+
+
+@route("PUT", r"/api/shopping/ingredient", write=True)
+def check_ingredient(ctx, _):
+    d, conn, eid = ctx["body"], ctx["conn"], ctx["eid"]
+    line = next((x for x in shopping_ingredients(conn, eid) if x["key"] == d.get("key")), None)
+    if not line:
+        raise ApiError(404, "Nicht gefunden")
+    conn.execute("DELETE FROM shopping_checks WHERE event_id = ? AND key = ?", (eid, line["key"]))
+    if d.get("checked"):
+        conn.execute("INSERT INTO shopping_checks (event_id, key, amount) VALUES (?, ?, ?)",
+                     (eid, line["key"], line["amount"]))
+    conn.commit()
+    return shopping_list(conn, eid)
 
 
 @route("GET", r"/api/shopping")
@@ -505,7 +542,7 @@ def delete_shopping(ctx, match):
 
 
 # ---------- Essensplan (Gericht, Koch und Einkaufsliste je Mahlzeit) ----------
-MEALS_SQL = ("SELECT m.id, m.day, m.slot, m.description, m.details, m.link, m.cook_id, m.cook_group, "
+MEALS_SQL = ("SELECT m.id, m.day, m.slot, m.description, m.details, m.link, m.cook_id, m.cook_group, m.recipe_id, "
              "COALESCE(NULLIF(m.cook_group, ''), NULLIF(pa.group_name, ''), pa.name) AS cook_name, "
              "pa.group_name AS cook_participant_group "
              "FROM meals m LEFT JOIN participants pa ON pa.id = m.cook_id WHERE m.event_id = ? ORDER BY m.day, m.id")
@@ -519,6 +556,15 @@ def meals_list(conn, eid):
         by_meal.setdefault(it.pop("meal_id"), []).append(it)
     for m in meals:
         m["items"] = by_meal.get(m["id"], [])
+    recipes = {r["id"]: r for r in recipes_list(conn, eid)}
+    persons = day_persons(conn, eid)
+    for m in meals:
+        recipe = recipes.get(m["recipe_id"])
+        if recipe:
+            m["persons"] = persons.get(m["day"])
+            m["recipe"] = recipe
+            m["ingredients"] = [{"name": i["name"], "quantity": amount_text(i["amount"], i["unit"])}
+                                for i in scaled(recipe, m["persons"])]
     return meals
 
 
@@ -542,11 +588,15 @@ def add_meal(ctx, _):
     d, conn, eid = ctx["body"], ctx["conn"], ctx["eid"]
     day, slot = meal_day_slot(conn, eid, d)
     cook, cook_group = bringer(conn, eid, d.get("cook_id"), d.get("cook_group"))
-    conn.execute("INSERT INTO meals (event_id, day, slot, description, details, link, cook_id, cook_group) "
-                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                 (eid, day, slot, text(d.get("description"), 300, "Gericht"),
+    rid = own_id(conn, "recipes", eid, d.get("recipe_id"), "Rezept", required=False)
+    description = str(d.get("description") or "").strip()
+    if rid and not description:
+        description = conn.execute("SELECT name FROM recipes WHERE id = ?", (rid,)).fetchone()[0]
+    conn.execute("INSERT INTO meals (event_id, day, slot, description, details, link, cook_id, cook_group, recipe_id) "
+                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                 (eid, day, slot, text(description, 300, "Gericht"),
                   optional_text(d.get("details"), 2000, "Details"), safe_link(d.get("link")),
-                  cook, cook_group))
+                  cook, cook_group, rid))
     conn.commit()
     return meals_list(conn, eid)
 
@@ -567,6 +617,9 @@ def update_meal(ctx, match):
         cook, cook_group = bringer(conn, eid, d.get("cook_id"), d.get("cook_group"))
     else:
         cook, cook_group = cur["cook_id"], cur["cook_group"]
+    if "recipe_id" in d:
+        rid = own_id(conn, "recipes", eid, d["recipe_id"], "Rezept", required=False)
+        conn.execute("UPDATE meals SET recipe_id = ? WHERE id = ?", (rid, cur["id"]))
     conn.execute("UPDATE meals SET day = ?, slot = ?, description = ?, details = ?, link = ?, cook_id = ?, "
                  "cook_group = ? WHERE id = ?",
                  (day, slot, description, details, link, cook, cook_group, cur["id"]))
@@ -590,6 +643,59 @@ def add_meal_item(ctx, match):
                  (eid, text(d.get("name"), 150, "Artikel"), str(d.get("note", "")).strip()[:150], mid))
     conn.commit()
     return meals_list(conn, eid)
+
+
+# ---------- Rezepte ----------
+@route("GET", r"/api/recipes")
+def get_recipes(ctx, _):
+    return recipes_list(ctx["conn"], ctx["eid"])
+
+
+def save_recipe(ctx, rid=None):
+    d, conn, eid = ctx["body"], ctx["conn"], ctx["eid"]
+    raw = d.get("items") or []
+    if not isinstance(raw, list) or len(raw) > 100 or not all(isinstance(i, dict) for i in raw):
+        raise ApiError(400, "Ungültige Zutatenliste")
+    items = []
+    for i in raw:
+        amount = i.get("amount")
+        amount = None if amount in (None, "") else number(amount, "Menge", 0, 1000000)
+        items.append((amount, str(i.get("unit") or "").strip()[:20], text(i.get("name"), 150, "Zutat")))
+    values = (text(d.get("name"), 150, "Name"), number(d.get("persons"), "Personen", 0.1, 1000),
+              safe_link(d.get("link")), optional_text(d.get("details"), 2000, "Beschreibung"))
+    try:
+        if rid is None:
+            rid = conn.execute("INSERT INTO recipes (name, persons, link, details, event_id) VALUES (?, ?, ?, ?, ?)",
+                               values + (eid,)).lastrowid
+        else:
+            conn.execute("UPDATE recipes SET name = ?, persons = ?, link = ?, details = ? WHERE id = ?",
+                         values + (rid,))
+    except sqlite3.IntegrityError:
+        raise ApiError(400, "Dieses Rezept gibt es schon.")
+    conn.execute("DELETE FROM recipe_items WHERE recipe_id = ?", (rid,))
+    conn.executemany("INSERT INTO recipe_items (recipe_id, amount, unit, name) VALUES (?, ?, ?, ?)",
+                     [(rid,) + i for i in items])
+    conn.commit()
+    return recipes_list(conn, eid)
+
+
+@route("POST", r"/api/recipes", write=True)
+def add_recipe(ctx, _):
+    return save_recipe(ctx)
+
+
+@route("PUT", r"/api/recipes/(\d+)", write=True)
+def update_recipe(ctx, match):
+    return save_recipe(ctx, own_id(ctx["conn"], "recipes", ctx["eid"], match.group(1), "Rezept"))
+
+
+@route("DELETE", r"/api/recipes/(\d+)", write=True)
+def delete_recipe(ctx, match):
+    conn, eid = ctx["conn"], ctx["eid"]
+    rid = own_id(conn, "recipes", eid, match.group(1), "Rezept")
+    conn.execute("DELETE FROM recipes WHERE id = ?", (rid,))
+    conn.commit()
+    return recipes_list(conn, eid)
 
 
 # ---------- Wünsche & Packliste (Listen sind einstellbar) ----------
@@ -730,6 +836,8 @@ class Handler(BaseHTTPRequestHandler):
     conn = None
 
     def log_message(self, fmt, *args):
+        if "/api/revision" in self.path:  # alle 3 Sekunden, würde das Log füllen
+            return
         sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
 
     def send_json(self, status, payload):
@@ -794,10 +902,14 @@ class Handler(BaseHTTPRequestHandler):
                         ctx.update(eid=info["event_id"], role=info["role"])
                         touch_event(self.conn, info["event_id"])
                     result = fn(ctx, match)
+                    if write and "eid" in ctx:
+                        REVISIONS[ctx["eid"]] = REVISIONS.get(ctx["eid"], 0) + 1
                 return self.send_json(200, result)
             except ApiError as e:
+                self.conn.rollback()  # keine offene Schreibtransaktion zurücklassen
                 return self.send_json(e.status, {"error": e.message})
             except Exception as e:  # unerwartet: Details nur ins Log
+                self.conn.rollback()
                 sys.stderr.write(f"Fehler bei {method} {url.path}: {e!r}\n")
                 return self.send_json(500, {"error": "Interner Fehler"})
         self.send_json(404, {"error": "Nicht gefunden"})

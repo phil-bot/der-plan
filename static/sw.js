@@ -1,5 +1,5 @@
 // Cached nur die statische Oberfläche. API-Antworten werden nie zwischengespeichert.
-const CACHE = "der-plan-shell-v17";
+const CACHE = "der-plan-shell-v21";
 const SHELL = [
   "./", "index.html", "style.css", "app.js", "manifest.webmanifest",
   "icon.svg", "favicon.svg",

@@ -1,6 +1,6 @@
 """Kostenlogik: Ausgaben pro Kategorie auf Teilnehmer umlegen und Ausgleich berechnen.
 
-Beträge werden in Cent (ganzzahlig) gerechnet. Verteilung pro Kategorie (presence_mode):
+Beträge werden in Cent (ganzzahlig) gerechnet. Jeder Teilnehmer zählt mit seinem Faktor. Verteilung pro Kategorie (presence_mode):
   'none'          alle ausgewählten Teilnehmer teilen gleichmäßig
   'presence_days' jeder zahlt pro Anwesenheitstag denselben Anteil (wer länger bleibt, zahlt mehr)
 """
@@ -35,29 +35,33 @@ def weighted_share(amount_cents, weights):
     return shares
 
 
-def expense_shares(e, cat, presence):
+def expense_shares(e, cat, presence, factors=None):
     """presence: {pid: set(YYYY-MM-DD)}. Liefert {pid: anteil_cent} für eine Ausgabe.
 
     Ein Tag, an dem jemand nicht dabei ist, wird über die Auswahl der Teilnehmer gesteuert:
     einfach die Person bei der Kategorie nicht anwählen.
     """
     parts = cat["participants"]
+    factors = factors or {}
+    base = {p: round(factors.get(p, 1) * 100) for p in parts}
+    weights = base
     if (cat.get("presence_mode") or "none") == "presence_days":
-        weights = {p: len(presence.get(p, set())) for p in parts}
-        if sum(weights.values()) == 0:
-            return split_share(e["amount_cents"], parts)
-        return weighted_share(e["amount_cents"], weights)
-    return split_share(e["amount_cents"], parts)
+        by_days = {p: base[p] * len(presence.get(p, set())) for p in parts}
+        if sum(by_days.values()) > 0:
+            weights = by_days
+    if sum(weights.values()) == 0:
+        return split_share(e["amount_cents"], parts)
+    return weighted_share(e["amount_cents"], weights)
 
 
-def balances(persons, categories, expenses, presence=None):
+def balances(persons, categories, expenses, presence=None, factors=None):
     """Ergebnis: {person_id: saldo_cent}. Positiv = bekommt Geld, negativ = schuldet."""
     presence = presence or {}
     bal = {pid: 0 for pid in persons}
     for e in expenses:
         cat = categories[e["category_id"]]
         bal[e["payer_id"]] = bal.get(e["payer_id"], 0) + e["amount_cents"]
-        for pid, share in expense_shares(e, cat, presence).items():
+        for pid, share in expense_shares(e, cat, presence, factors).items():
             bal[pid] = bal.get(pid, 0) - share
     return bal
 

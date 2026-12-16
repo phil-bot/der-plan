@@ -10,6 +10,7 @@ import re
 import sqlite3
 
 from app.costs import participants_json
+from app.recipes import recipes_list
 
 FORMAT = "der-plan-export"
 VERSION = 6
@@ -26,7 +27,7 @@ class TransferError(Exception):
 # ---------- Export ----------
 def export_event(conn, eid):
     ev = conn.execute("SELECT name, date_from, date_to FROM events WHERE id = ?", (eid,)).fetchone()
-    parts = conn.execute("SELECT id, name, group_name FROM participants WHERE event_id = ? ORDER BY id", (eid,)).fetchall()
+    parts = conn.execute("SELECT id, name, group_name, factor FROM participants WHERE event_id = ? ORDER BY id", (eid,)).fetchall()
     pname = {r["id"]: r["name"] for r in parts}
 
     cats = conn.execute("SELECT id, name, participant_ids, presence_mode FROM cost_categories WHERE event_id = ? ORDER BY id",
@@ -35,7 +36,7 @@ def export_event(conn, eid):
     expenses = conn.execute("SELECT category_id, payer_id, description, amount_cents, incurred_on FROM expenses "
                             "WHERE event_id = ? ORDER BY incurred_on, id", (eid,)).fetchall()
 
-    meals = conn.execute("SELECT id, day, slot, description, details, link, cook_id, cook_group FROM meals WHERE event_id = ? "
+    meals = conn.execute("SELECT id, day, slot, description, details, link, cook_id, cook_group, recipe_id FROM meals WHERE event_id = ? "
                          "ORDER BY day, id", (eid,)).fetchall()
     meal_items = {}
     for it in conn.execute("SELECT name, note, checked, meal_id FROM shopping_items WHERE event_id = ? "
@@ -45,12 +46,15 @@ def export_event(conn, eid):
     lists = conn.execute("SELECT id, name FROM wish_lists WHERE event_id = ? ORDER BY position, id", (eid,)).fetchall()
     lname = {l["id"]: l["name"] for l in lists}
 
+    recipes = recipes_list(conn, eid)
+    rname = {r["id"]: r["name"] for r in recipes}
+
     return {
         "format": FORMAT,
         "version": VERSION,
         "exported_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "event": {"name": ev["name"], "date_from": ev["date_from"], "date_to": ev["date_to"]},
-        "participants": [{"name": p["name"], "group": p["group_name"]} for p in parts],
+        "participants": [{"name": p["name"], "group": p["group_name"], "factor": p["factor"]} for p in parts],
         "categories": [{
             "name": c["name"],
             "presence_mode": c["presence_mode"],
@@ -63,7 +67,11 @@ def export_event(conn, eid):
             "amount_cents": e["amount_cents"],
             "incurred_on": e["incurred_on"],
         } for e in expenses],
+        "recipes": [{k: v for k, v in r.items() if k != "id"} for r in recipes],
+        "shopping_checks": [dict(r) for r in conn.execute(
+            "SELECT key, amount FROM shopping_checks WHERE event_id = ?", (eid,))],
         "meals": [{
+            "recipe": rname.get(m["recipe_id"]),
             "day": m["day"],
             "slot": m["slot"],
             "description": m["description"],
@@ -102,6 +110,16 @@ def _text(value, max_len, field):
 
 def _opt(value, max_len):
     return str(value or "").strip()[:max_len]
+
+
+def _num(value, field, minimum, maximum):
+    try:
+        n = float(value)
+    except (TypeError, ValueError):
+        raise TransferError(f"{field}: Zahl erwartet")
+    if not minimum <= n <= maximum:
+        raise TransferError(f"{field} ist außerhalb des erlaubten Bereichs")
+    return n
 
 
 def _date(value, field):
@@ -168,7 +186,7 @@ def import_event(conn, data, target=None):
         raise TransferError("Die Datei hat ein unerwartetes Format.")
 
 
-WIPE_ORDER = ("presence", "wishes", "wish_lists", "shopping_items", "meals", "expenses", "cost_categories", "participants")
+WIPE_ORDER = ("presence", "wishes", "wish_lists", "shopping_items", "meals", "recipes", "shopping_checks", "expenses", "cost_categories", "participants")
 
 
 def _import(conn, data, target=None):
@@ -210,8 +228,8 @@ def _import(conn, data, target=None):
         pname = _text(p.get("name"), 80, "Teilnehmer-Name")
         if pname in pid:
             raise TransferError(f"Teilnehmer „{pname}“ kommt doppelt vor")
-        pid[pname] = conn.execute("INSERT INTO participants (event_id, name, group_name) VALUES (?, ?, ?)",
-                                  (eid, pname, _opt(p.get("group"), 80))).lastrowid
+        pid[pname] = conn.execute("INSERT INTO participants (event_id, name, group_name, factor) VALUES (?, ?, ?, ?)",
+                                  (eid, pname, _opt(p.get("group"), 80), _num(p.get("factor", 1), "Faktor", 0, 100))).lastrowid
 
     cid = {}
     for c in _items(data, "categories"):
@@ -247,6 +265,24 @@ def _import(conn, data, target=None):
         lid[lname] = conn.execute("INSERT INTO wish_lists (event_id, name, position) VALUES (?, ?, ?)",
                                   (eid, lname, pos)).lastrowid
 
+    rids = {}
+    for r in _items(data, "recipes"):
+        r = _entry(r, "recipes")
+        rname = _text(r.get("name"), 150, "Rezeptname")
+        rids[rname] = conn.execute(
+            "INSERT INTO recipes (event_id, name, persons, link, details) VALUES (?, ?, ?, ?, ?)",
+            (eid, rname, _num(r.get("persons"), "Personen", 0.1, 1000), _opt(r.get("link"), 500),
+             _opt(r.get("details"), 2000))).lastrowid
+        for i in _items(r, "items"):
+            i = _entry(i, "items")
+            amount = None if i.get("amount") is None else _num(i["amount"], "Menge", 0, 1000000)
+            conn.execute("INSERT INTO recipe_items (recipe_id, amount, unit, name) VALUES (?, ?, ?, ?)",
+                         (rids[rname], amount, _opt(i.get("unit"), 20), _text(i.get("name"), 150, "Zutat")))
+    for c in _items(data, "shopping_checks"):
+        c = _entry(c, "shopping_checks")
+        conn.execute("INSERT OR REPLACE INTO shopping_checks (event_id, key, amount) VALUES (?, ?, ?)",
+                     (eid, _text(c.get("key"), 200, "Zutat"), _num(c.get("amount"), "Menge", 0, 1e12)))
+
     for m in _items(data, "meals"):
         m = _entry(m, "meals")
         day = _date(m.get("day"), "Tag")
@@ -263,6 +299,7 @@ def _import(conn, data, target=None):
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (eid, day, slot, _text(m.get("description"), 300, "Gericht"), _opt(m.get("details"), 2000),
              _opt(m.get("link"), 500), cook, cook_group)).lastrowid
+        conn.execute("UPDATE meals SET recipe_id = ? WHERE id = ?", (ref(m.get("recipe"), rids, "Rezept"), mid))
         for it in _items(m, "items"):
             it = _entry(it, "items")
             conn.execute("INSERT INTO shopping_items (event_id, name, note, checked, meal_id) VALUES (?, ?, ?, ?, ?)",

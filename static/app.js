@@ -6,6 +6,7 @@ const TOKEN = new URLSearchParams(location.search).get("t") || "";
 let ROLE = "";
 let EVENT = null;
 let current = "kosten";
+let editingRecipe = null; // null, "new" oder Rezept-ID
 let selectedMeal = null; // Gericht mit offenen Details
 let editingWish = null; // Wunsch im Bearbeiten-Modus
 let editingPart = null; // Teilnehmer im Bearbeiten-Modus
@@ -244,6 +245,7 @@ function hasUnsavedInput(view) {
 }
 let refreshing = false;
 async function refreshIfIdle() {
+  if (editingRecipe !== null) return;
   const view = $("#view");
   if (!EVENT || refreshing || document.hidden || !RENDERERS[current]) return;
   if (
@@ -607,7 +609,14 @@ function whoFields(key, personField, groupField) {
 }
 
 // ---------- Einkauf (große Liste: allgemeine Artikel und Artikel aus dem Essensplan) ----------
+const fmtNum = (n) => (n === null ? "" : String(n).replace(".", ","));
+function ingredientRow(i) {
+  return `<li class="${i.checked ? "done" : ""}">
+    <input type="checkbox" data-ing-check="${esc(i.key)}" ${i.checked ? "checked" : ""} aria-label="${esc(i.name)} erledigt">
+    <span class="main">${esc(i.name)}${i.quantity ? ` <span class="muted">· ${esc(i.quantity)}</span>` : ""}<br><span class="tag">aus Rezept: ${esc(i.from.join(", "))}</span>${i.open ? ' <span class="muted">Menge unvollständig, Anwesenheit fehlt</span>' : ""}</span></li>`;
+}
 function shopRow(i, withOrigin = true) {
+  if (i.key !== undefined) return ingredientRow(i);
   if (editingShop === i.id) return shopEdit(i);
   const origin =
     withOrigin && i.meal_id
@@ -627,6 +636,13 @@ function shopEdit(i) {
   </form></li>`;
 }
 function wireShop(view, reload) {
+  view.querySelectorAll("[data-ing-check]").forEach(
+    (c) =>
+      (c.onchange = async () => {
+        await quiet(act("PUT", "/shopping/ingredient", { key: c.dataset.ingCheck, checked: c.checked }));
+        reload();
+      }),
+  );
   view.querySelectorAll("[data-shop-check]").forEach(
     (c) =>
       (c.onchange = async () => {
@@ -703,13 +719,93 @@ function mealCell(m) {
     ${m.items.length ? `<div class="muted">${m.items.length} Einkaufsartikel</div>` : ""}
   </div>`;
 }
-function mealDetail(m, days, people) {
+const recipeSelect = (recipes, selected) =>
+  `<label class="mini">Rezept <select name="recipe_id"><option value="">– ohne –</option>${recipes.map((r) => `<option value="${r.id}" ${r.id === selected ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>`;
+function mealIngredients(m) {
+  if (!m.recipe) return "";
+  const info =
+    m.persons === undefined || m.persons === null
+      ? "Für diesen Tag ist noch niemand anwesend. Trage zuerst die Anwesenheit ein, dann erscheinen die Mengen."
+      : `Mengen für ${fmtNum(Math.round(m.persons * 100) / 100)} Personen (mit Faktor).`;
+  return `<h3>Zutaten aus „${esc(m.recipe.name)}“</h3>
+    <p class="muted">${info}</p>
+    <ul class="list">${m.ingredients.map((i) => `<li><span class="main">${esc(i.name)}${i.quantity ? ` <span class="muted">· ${esc(i.quantity)}</span>` : ""}</span></li>`).join("")}</ul>
+    ${m.recipe.details ? `<p>${esc(m.recipe.details)}</p>` : ""}
+    ${m.recipe.link ? `<p><a href="${esc(m.recipe.link)}" target="_blank" rel="noopener">Zum Rezept</a></p>` : ""}`;
+}
+const ingredientInputs = (i = {}) => `<div class="row nowrap" data-ing>
+    <label class="mini">Menge <input data-f="amount" inputmode="decimal" value="${fmtNum(i.amount ?? null)}"></label>
+    <label class="mini">Einheit <input data-f="unit" maxlength="20" list="units" value="${esc(i.unit || "")}"></label>
+    <label>Zutat <input data-f="name" maxlength="150" value="${esc(i.name || "")}"></label>
+    <button type="button" class="btn danger icon" data-ing-del aria-label="Zutat entfernen" title="Entfernen">${icon("trash")}</button>
+  </div>`;
+function recipeCard(recipes) {
+  const r = recipes.find((x) => x.id === editingRecipe) || (editingRecipe === "new" ? { name: "", persons: 4, link: "", details: "", items: [{}] } : null);
+  const form = r
+    ? `<form class="stack" id="recipeForm">
+      <div class="row">
+        <label class="grow2">Name <input name="name" maxlength="150" required value="${esc(r.name)}" placeholder="z. B. Frühstück"></label>
+        <label class="mini">Für Personen <input name="persons" inputmode="decimal" required value="${fmtNum(r.persons)}"></label>
+      </div>
+      <div id="ingredients">${r.items.map(ingredientInputs).join("")}</div>
+      <datalist id="units">${["g", "kg", "ml", "l", "Stück", "EL", "TL", "Pck.", "Prise"].map((u) => `<option value="${u}">`).join("")}</datalist>
+      <div class="row"><label>Link (https://) <input name="link" type="url" maxlength="500" value="${esc(r.link)}"></label></div>
+      <div class="row"><label>Beschreibung <textarea name="details" rows="3" maxlength="2000">${esc(r.details)}</textarea></label></div>
+      <div class="row">
+        <button type="button" class="btn ghost" id="ingAdd">Zutat hinzufügen</button>
+        ${ibtn("save", "Speichern", { type: "submit" })}
+        <button type="button" class="btn ghost" id="recipeCancel">Abbrechen</button>
+        ${r.id ? `<button type="button" class="btn danger icon" id="recipeDel" aria-label="Rezept löschen" title="Rezept löschen">${icon("trash")}</button>` : ""}
+      </div>
+    </form>`
+    : `<button type="button" class="btn" id="recipeNew">Neues Rezept</button>`;
+  return `<section class="card">
+    <h2>Rezepte</h2>
+    <ul class="list">${recipes.map((x) => `<li><span class="main">${esc(x.name)} <span class="muted">· für ${fmtNum(x.persons)} Personen · ${x.items.length} Zutaten</span></span><button type="button" class="btn ghost icon" data-recipe="${x.id}" aria-label="${esc(x.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></li>`).join("") || '<li class="muted">Noch keine Rezepte.</li>'}</ul>
+    ${form}
+  </section>`;
+}
+function wireRecipes(view, recipes) {
+  const open = (v) => {
+    editingRecipe = v;
+    essen(view);
+  };
+  view.querySelectorAll("[data-recipe]").forEach((b) => (b.onclick = () => open(Number(b.dataset.recipe))));
+  if ($("#recipeNew")) $("#recipeNew").onclick = () => open("new");
+  const form = $("#recipeForm");
+  if (!form) return;
+  const wireDel = () => form.querySelectorAll("[data-ing-del]").forEach((b) => (b.onclick = () => b.closest("[data-ing]").remove()));
+  wireDel();
+  $("#ingAdd").onclick = () => {
+    $("#ingredients").insertAdjacentHTML("beforeend", ingredientInputs());
+    wireDel();
+  };
+  $("#recipeCancel").onclick = () => open(null);
+  form.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const items = [...form.querySelectorAll("[data-ing]")]
+      .map((row) => Object.fromEntries([...row.querySelectorAll("[data-f]")].map((i) => [i.dataset.f, i.value.trim()])))
+      .filter((i) => i.name || i.amount);
+    const isNew = editingRecipe === "new";
+    const ok = await quiet(act(isNew ? "POST" : "PUT", isNew ? "/recipes" : `/recipes/${editingRecipe}`, { ...formData(form), items }));
+    if (ok) open(null);
+  };
+  if ($("#recipeDel"))
+    $("#recipeDel").onclick = async () => {
+      const r = recipes.find((x) => x.id === editingRecipe);
+      if (!ask(`Rezept „${r.name}“ löschen? Die Essen bleiben, ihre Zutaten aus dem Rezept entfallen.`)) return;
+      await quiet(act("DELETE", `/recipes/${r.id}`));
+      open(null);
+    };
+}
+function mealDetail(m, days, people, recipes) {
   return `
   <section class="card" aria-labelledby="mealTitle">
     <h2 id="mealTitle">${esc(m.description)} <span class="muted">· ${esc(dayLabel(m.day))} · ${esc(slotName(m.slot))}</span></h2>
     <form class="stack" id="mealEdit">
       <div class="row">
         <label class="grow2">Gericht <input name="description" maxlength="300" required value="${esc(m.description)}"></label>
+        ${recipeSelect(recipes, m.recipe_id)}
         <label class="grow2">Link (https://) <input name="link" type="url" maxlength="500" value="${esc(m.link)}"></label>
       </div>
       <div class="row">
@@ -724,7 +820,8 @@ ${esc(m.details)}</textarea></label>
         <button class="btn danger icon" type="button" id="mealDel" aria-label="Gericht löschen" title="Gericht löschen">${icon("trash")}</button>
       </div>
     </form>
-    <h3>Einkaufsliste für dieses Gericht</h3>
+    ${mealIngredients(m)}
+    <h3>Weitere Artikel für dieses Gericht</h3>
     <ul class="list">${m.items.map((i) => shopRow(i, false)).join("") || '<li class="muted">Noch keine Artikel.</li>'}</ul>
     <form class="row" id="mealItem">
       <label class="grow2">Artikel <input name="name" maxlength="150" required></label>
@@ -740,9 +837,10 @@ async function essen(view) {
     view.innerHTML = noDatesCard();
     return;
   }
-  const [meals, people] = await Promise.all([
+  const [meals, people, recipes] = await Promise.all([
     api("GET", "/meals"),
     api("GET", "/participants"),
+    api("GET", "/recipes"),
   ]);
   const sel = meals.find((m) => m.id === selectedMeal) || null;
   if (!sel) selectedMeal = null;
@@ -753,7 +851,8 @@ async function essen(view) {
       <label class="mini">Tag ${daySelect("day", days, days[0])}</label>
       <label class="mini">Mahlzeit <select name="slot">${SLOTS.map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
       <label class="mini">Wer kocht? <select name="who">${whoOptions(people, null, "–")}</select></label>
-      <label class="grow2">Gericht <input name="description" maxlength="300" required></label>
+      ${recipeSelect(recipes, null)}
+      <label class="grow2">Gericht <input name="description" maxlength="300" placeholder="leer = Name des Rezepts"></label>
       <label class="mini">Link (https://) <input name="link" type="url" maxlength="500"></label>
       ${ibtn("add", "Hinzufügen", { type: "submit" })}
     </form>
@@ -777,7 +876,9 @@ async function essen(view) {
         .join("")}</tbody>
     </table>
   </section>
-  ${sel ? mealDetail(sel, days, people) : ""}`;
+  ${sel ? mealDetail(sel, days, people, recipes) : ""}
+  ${recipeCard(recipes)}`;
+  wireRecipes(view, recipes);
 
   $("#mealForm").onsubmit = async (ev) => {
     ev.preventDefault();
@@ -1088,12 +1189,13 @@ async function wuensche(view) {
 // ---------- Teilnehmer & Anwesenheit ----------
 function partRow(p) {
   if (p.id !== editingPart) {
-    return `<li><span class="main">${esc(p.name)}${p.group_name ? `<br><span class="muted">${esc(p.group_name)}</span>` : ""}</span>
+    return `<li><span class="main">${esc(p.name)}${p.factor !== 1 ? ` <span class="muted">· Faktor ${fmtNum(p.factor)}</span>` : ""}${p.group_name ? `<br><span class="muted">${esc(p.group_name)}</span>` : ""}</span>
       <button class="btn ghost icon" data-part-edit="${p.id}" aria-label="${esc(p.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></li>`;
   }
   return `<li><form class="row" data-part-form="${p.id}" style="flex:1">
       <label>Name <input name="name" maxlength="80" required value="${esc(p.name)}"></label>
       <label>Gruppe (optional) <input name="group_name" maxlength="80" value="${esc(p.group_name)}"></label>
+      <label class="mini">Faktor <input name="factor" inputmode="decimal" required value="${fmtNum(p.factor)}"></label>
       <button class="btn danger icon" data-part-del="${p.id}" aria-label="${esc(p.name)} entfernen" title="Entfernen">${icon("trash")}</button>
       ${ibtn("save", "Speichern", { type: "submit" })}
     </form></li>`;
@@ -1115,10 +1217,11 @@ async function anwesenheit(view) {
   const peopleCard = `
   <section class="card">
     <h2>Teilnehmer (Personen &amp; Familien)</h2>
-    <p class="muted">Diese Liste wird überall verwendet: Kosten, Essen, Wünsche und Anwesenheit. Eine Familie kann als ein Teilnehmer geführt werden.</p>
+    <p class="muted">Diese Liste wird überall verwendet: Kosten, Essen, Wünsche und Anwesenheit. Eine Familie kann als ein Teilnehmer geführt werden. Der Faktor zählt bei Kosten und Mengen (z. B. Kind 0,5, Familie 2,5).</p>
     <form class="row nowrap" id="partForm">
       <label>Name <input name="name" maxlength="80" required placeholder="z. B. Anna oder Familie Müller"></label>
       <label>Gruppe (optional) <input name="group_name" maxlength="80" placeholder="z. B. Anna &amp; Ben"></label>
+      <label class="mini">Faktor <input name="factor" inputmode="decimal" value="1"></label>
       ${ibtn("add", "Hinzufügen", { type: "submit" })}
     </form>
     <ul class="list" style="margin-top:12px">${people.map(partRow).join("") || '<li class="muted">Noch keine Teilnehmer.</li>'}</ul>

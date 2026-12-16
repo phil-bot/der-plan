@@ -11,7 +11,7 @@
   <a href="https://github.com/phil-bot/der-plan/actions/workflows/docker-publish.yml"><img src="https://github.com/phil-bot/der-plan/actions/workflows/docker-publish.yml/badge.svg" alt="Docker Image"></a>
 </p>
 
-<p align="center">Selbst gehostete Web-App zur Planung einer Veranstaltung.</p>
+<p align="center">Selbst gehostete Web-App zur Planung gemeinsamer Aktionen.</p>
 
 - Kosten fair teilen (Faktor je Teilnehmer, Anwesenheitstage)
 - Essensplan mit Rezepten und automatischer Einkaufsliste
@@ -33,7 +33,7 @@ Update (vorher Backup empfohlen):
 
 ## Mehr
 
-[Anleitung](docs/ANLEITUNG.md): Zugang, Funktionen, Aufbewahrung, Kommandozeile.
+Anleitung: [Zugang, Funktionen, Aufbewahrung, Kommandozeile](docs/ANLEITUNG.md)
 
 Lokal bauen:
 
@@ -43,7 +43,3 @@ Tests:
 
     python3 tests/test_costs.py
     python3 tests/test_api.py
-
-## Lizenz
-
-MIT, siehe [LICENSE](LICENSE).

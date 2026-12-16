@@ -33,6 +33,11 @@
 * {
   box-sizing: border-box;
 }
+/* iOS Safari vergrößert sonst eigenmächtig Text, z. B. in der letzten Kalenderspalte */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
 body {
   margin: 0;
   font:
@@ -302,6 +307,14 @@ textarea {
   background: var(--bg);
   color: var(--ink);
   min-width: 0;
+}
+/* iOS zoomt beim Antippen in Felder mit weniger als 16px Schrift (gilt nur für iPhone/iPad) */
+@supports (-webkit-touch-callout: none) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 textarea {
   min-height: 6rem;

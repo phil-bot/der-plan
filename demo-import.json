@@ -1,0 +1,401 @@
+{
+  "format": "der-plan-export",
+  "version": 6,
+  "event": {
+    "name": "Demo: Hüttenwochenende",
+    "date_from": "2027-07-16",
+    "date_to": "2027-07-18"
+  },
+  "participants": [
+    {
+      "name": "Alex",
+      "group": "",
+      "factor": 1
+    },
+    {
+      "name": "Bianca",
+      "group": "",
+      "factor": 1
+    },
+    {
+      "name": "Carlo",
+      "group": "",
+      "factor": 1
+    },
+    {
+      "name": "Dana",
+      "group": "",
+      "factor": 1
+    },
+    {
+      "name": "Familie Sommer",
+      "group": "Sommer",
+      "factor": 2.5
+    },
+    {
+      "name": "Emil",
+      "group": "",
+      "factor": 0.5
+    }
+  ],
+  "categories": [
+    {
+      "name": "Unterkunft",
+      "presence_mode": "presence_days",
+      "participants": [
+        "Alex",
+        "Bianca",
+        "Carlo",
+        "Dana",
+        "Familie Sommer",
+        "Emil"
+      ]
+    },
+    {
+      "name": "Verpflegung",
+      "presence_mode": "none",
+      "participants": [
+        "Alex",
+        "Bianca",
+        "Carlo",
+        "Dana",
+        "Familie Sommer",
+        "Emil"
+      ]
+    },
+    {
+      "name": "Getränke",
+      "presence_mode": "none",
+      "participants": [
+        "Alex",
+        "Bianca",
+        "Carlo"
+      ]
+    }
+  ],
+  "expenses": [
+    {
+      "category": "Unterkunft",
+      "payer": "Alex",
+      "description": "Hüttenmiete",
+      "amount_cents": 48000,
+      "incurred_on": "2027-07-16"
+    },
+    {
+      "category": "Verpflegung",
+      "payer": "Familie Sommer",
+      "description": "Großeinkauf",
+      "amount_cents": 13645,
+      "incurred_on": "2027-07-16"
+    },
+    {
+      "category": "Getränke",
+      "payer": "Carlo",
+      "description": "Getränkemarkt",
+      "amount_cents": 5480,
+      "incurred_on": "2027-07-16"
+    }
+  ],
+  "recipes": [
+    {
+      "name": "Frühstück",
+      "persons": 4,
+      "link": "",
+      "details": "Kaffee nicht vergessen.",
+      "items": [
+        {
+          "amount": 8,
+          "unit": "Stück",
+          "name": "Brötchen"
+        },
+        {
+          "amount": 100,
+          "unit": "g",
+          "name": "Butter"
+        },
+        {
+          "amount": 6,
+          "unit": "Stück",
+          "name": "Eier"
+        },
+        {
+          "amount": 1,
+          "unit": "l",
+          "name": "Milch"
+        },
+        {
+          "amount": 150,
+          "unit": "g",
+          "name": "Käse"
+        }
+      ]
+    },
+    {
+      "name": "Chili sin Carne",
+      "persons": 4,
+      "link": "",
+      "details": "Am besten im großen Topf.",
+      "items": [
+        {
+          "amount": 500,
+          "unit": "g",
+          "name": "Kidneybohnen"
+        },
+        {
+          "amount": 800,
+          "unit": "g",
+          "name": "Tomaten (Dose)"
+        },
+        {
+          "amount": 2,
+          "unit": "Stück",
+          "name": "Zwiebeln"
+        },
+        {
+          "amount": 300,
+          "unit": "g",
+          "name": "Reis"
+        },
+        {
+          "amount": null,
+          "unit": "",
+          "name": "Chili"
+        }
+      ]
+    },
+    {
+      "name": "Nudeln mit Tomatensoße",
+      "persons": 4,
+      "link": "",
+      "details": "",
+      "items": [
+        {
+          "amount": 500,
+          "unit": "g",
+          "name": "Nudeln"
+        },
+        {
+          "amount": 800,
+          "unit": "g",
+          "name": "Tomaten (Dose)"
+        },
+        {
+          "amount": 1,
+          "unit": "Stück",
+          "name": "Zwiebeln"
+        },
+        {
+          "amount": 100,
+          "unit": "g",
+          "name": "Käse"
+        }
+      ]
+    }
+  ],
+  "meals": [
+    {
+      "recipe": "Chili sin Carne",
+      "day": "2027-07-16",
+      "slot": "abends",
+      "description": "Chili sin Carne",
+      "details": "",
+      "link": "",
+      "cook": "Alex",
+      "cook_group": "",
+      "items": []
+    },
+    {
+      "recipe": "Frühstück",
+      "day": "2027-07-17",
+      "slot": "morgens",
+      "description": "Frühstück",
+      "details": "",
+      "link": "",
+      "cook": "Bianca",
+      "cook_group": "",
+      "items": []
+    },
+    {
+      "recipe": null,
+      "day": "2027-07-17",
+      "slot": "kuchen",
+      "description": "Kuchen",
+      "details": "Dana bringt einen Apfelkuchen mit.",
+      "link": "",
+      "cook": "Dana",
+      "cook_group": "",
+      "items": []
+    },
+    {
+      "recipe": null,
+      "day": "2027-07-17",
+      "slot": "abends",
+      "description": "Grillen",
+      "details": "Grillkohle liegt im Schuppen.",
+      "link": "",
+      "cook": "Carlo",
+      "cook_group": "",
+      "items": []
+    },
+    {
+      "recipe": "Frühstück",
+      "day": "2027-07-18",
+      "slot": "morgens",
+      "description": "Frühstück",
+      "details": "",
+      "link": "",
+      "cook": "Familie Sommer",
+      "cook_group": "",
+      "items": []
+    },
+    {
+      "recipe": "Nudeln mit Tomatensoße",
+      "day": "2027-07-18",
+      "slot": "mittags",
+      "description": "Nudeln mit Tomatensoße",
+      "details": "",
+      "link": "",
+      "cook": "Emil",
+      "cook_group": "",
+      "items": []
+    }
+  ],
+  "shopping": [
+    {
+      "name": "Grillkohle",
+      "note": "1 Sack",
+      "checked": true
+    },
+    {
+      "name": "Würstchen",
+      "note": "vegetarisch auch",
+      "checked": false
+    },
+    {
+      "name": "Müllbeutel",
+      "note": "",
+      "checked": false
+    },
+    {
+      "name": "Getränke",
+      "note": "2 Kisten",
+      "checked": true
+    }
+  ],
+  "wish_lists": [
+    "Packliste",
+    "Wünsche"
+  ],
+  "wishes": [
+    {
+      "list": "Packliste",
+      "kind": "bring",
+      "text": "Schlafsack",
+      "participant": "Alex",
+      "group": "",
+      "done": true
+    },
+    {
+      "list": "Packliste",
+      "kind": "bring",
+      "text": "Taschenlampe",
+      "participant": "Bianca",
+      "group": "",
+      "done": false
+    },
+    {
+      "list": "Packliste",
+      "kind": "bring",
+      "text": "Kartenspiele",
+      "participant": "Dana",
+      "group": "",
+      "done": false
+    },
+    {
+      "list": "Wünsche",
+      "kind": "wish",
+      "text": "Lagerfeuer",
+      "participant": "Emil",
+      "group": "",
+      "done": false
+    },
+    {
+      "list": "Wünsche",
+      "kind": "wish",
+      "text": "Wanderung am Samstag",
+      "participant": "Carlo",
+      "group": "",
+      "done": false
+    }
+  ],
+  "presence": [
+    {
+      "participant": "Alex",
+      "day": "2027-07-16"
+    },
+    {
+      "participant": "Bianca",
+      "day": "2027-07-16"
+    },
+    {
+      "participant": "Carlo",
+      "day": "2027-07-16"
+    },
+    {
+      "participant": "Familie Sommer",
+      "day": "2027-07-16"
+    },
+    {
+      "participant": "Emil",
+      "day": "2027-07-16"
+    },
+    {
+      "participant": "Alex",
+      "day": "2027-07-17"
+    },
+    {
+      "participant": "Bianca",
+      "day": "2027-07-17"
+    },
+    {
+      "participant": "Carlo",
+      "day": "2027-07-17"
+    },
+    {
+      "participant": "Dana",
+      "day": "2027-07-17"
+    },
+    {
+      "participant": "Familie Sommer",
+      "day": "2027-07-17"
+    },
+    {
+      "participant": "Emil",
+      "day": "2027-07-17"
+    },
+    {
+      "participant": "Alex",
+      "day": "2027-07-18"
+    },
+    {
+      "participant": "Bianca",
+      "day": "2027-07-18"
+    },
+    {
+      "participant": "Carlo",
+      "day": "2027-07-18"
+    },
+    {
+      "participant": "Dana",
+      "day": "2027-07-18"
+    },
+    {
+      "participant": "Familie Sommer",
+      "day": "2027-07-18"
+    },
+    {
+      "participant": "Emil",
+      "day": "2027-07-18"
+    }
+  ]
+}

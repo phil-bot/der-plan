@@ -786,3 +786,7 @@ a.note-link { font-size: 0.85em; font-weight: 400; white-space: nowrap; }
 /* verdeckt den Spalt links neben der fixierten Spalte */
 table.cal thead th:first-child, table.cal tbody th, table.cal tfoot th { box-shadow: inset -1px 0 var(--line), -3px 0 0 var(--card); }
 table.cal thead th:first-child, table.cal tbody th, table.cal tfoot th { left: -1px; }
+
+/* Meldungen fest am unteren Bildschirmrand */
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 100;
+  max-width: calc(100% - 32px); width: max-content; padding: 10px 16px; border-radius: 8px; background: #1f2a44; color: #fff; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3); }

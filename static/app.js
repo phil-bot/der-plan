@@ -70,7 +70,8 @@ const ICONS = {
   share:
     "M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z",
   upload: "M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z",
-  copy: "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
+  copy:
+    "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
   refresh:
     "M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z",
 };
@@ -252,13 +253,13 @@ async function checkRevision() {
   }
   try {
     const { revision } = await api("GET", "/revision");
-    if (revision !== seenRevision && (await refreshIfIdle()))
-      seenRevision = revision;
+    if (revision !== seenRevision && (await refreshIfIdle())) seenRevision = revision;
   } catch {
     // Verbindung weg: beim nächsten Takt erneut versuchen
   }
 }
 async function refreshIfIdle() {
+  if (current === "einstellungen") return; // Neuladen würde die gewählte Importdatei verwerfen
   if (current === "essen" && editingRecipe !== null) return;
   const view = $("#view");
   if (!EVENT || refreshing || document.hidden || !RENDERERS[current]) return;
@@ -655,12 +656,7 @@ function wireShop(view, reload) {
   view.querySelectorAll("[data-ing-check]").forEach(
     (c) =>
       (c.onchange = async () => {
-        await quiet(
-          act("PUT", "/shopping/ingredient", {
-            key: c.dataset.ingCheck,
-            checked: c.checked,
-          }),
-        );
+        await quiet(act("PUT", "/shopping/ingredient", { key: c.dataset.ingCheck, checked: c.checked }));
         reload();
       }),
   );
@@ -751,8 +747,7 @@ function recipeInfo(meal, recipe) {
   if (!recipe) return "";
   const saved = meal && meal.recipe_id === recipe.id;
   let body = "";
-  if (!saved)
-    body = '<p class="muted">Die Mengen erscheinen nach dem Speichern.</p>';
+  if (!saved) body = '<p class="muted">Die Mengen erscheinen nach dem Speichern.</p>';
   else if (meal.persons === null)
     body = `<p class="muted">Für diesen Tag ist noch niemand anwesend. Trage zuerst die Anwesenheit ein.</p>
       <ul class="list">${meal.ingredients.map((i) => `<li>${esc(i.name)}</li>`).join("")}</ul>`;
@@ -798,10 +793,7 @@ function openMealDialog(view, { meal, day, slot, days, people, recipes }) {
     update();
   };
   update();
-  if (read)
-    form
-      .querySelectorAll("input, select, textarea")
-      .forEach((el) => (el.disabled = true));
+  if (read) form.querySelectorAll("input, select, textarea").forEach((el) => (el.disabled = true));
   const done = () => {
     dlg.close();
     essen(view);
@@ -813,23 +805,14 @@ function openMealDialog(view, { meal, day, slot, days, people, recipes }) {
     const { who, ...data } = formData(form);
     const recipe = current();
     // Mit Rezept heißt das Gericht wie das Rezept
-    if (recipe)
-      data.description =
-        meal && meal.recipe_id === recipe.id ? meal.description : recipe.name;
-    const ok = await quiet(
-      act(meal ? "PATCH" : "POST", meal ? "/meals/" + meal.id : "/meals", {
-        ...data,
-        ...whoFields(who, "cook_id", "cook_group"),
-      }),
-    );
+    if (recipe) data.description = meal && meal.recipe_id === recipe.id ? meal.description : recipe.name;
+    const ok = await quiet(act(meal ? "PATCH" : "POST", meal ? "/meals/" + meal.id : "/meals", { ...data, ...whoFields(who, "cook_id", "cook_group") }));
     if (ok) done();
   };
   const del = dlg.querySelector("[data-del]");
   if (del)
     del.onclick = async () => {
-      const extra = meal.items.length
-        ? " Seine Einkaufsartikel werden mit gelöscht."
-        : "";
+      const extra = meal.items.length ? " Seine Einkaufsartikel werden mit gelöscht." : "";
       if (!ask(`Gericht „${meal.description}“ löschen?${extra}`)) return;
       if (await quiet(act("DELETE", "/meals/" + meal.id))) done();
     };
@@ -842,11 +825,7 @@ const ingredientInputs = (i = {}) => `<div class="row nowrap" data-ing>
     <button type="button" class="btn danger icon" data-ing-del aria-label="Zutat entfernen" title="Entfernen">${icon("trash")}</button>
   </div>`;
 function recipeCard(recipes) {
-  const r =
-    recipes.find((x) => x.id === editingRecipe) ||
-    (editingRecipe === "new"
-      ? { name: "", persons: 4, link: "", details: "", items: [{}] }
-      : null);
+  const r = recipes.find((x) => x.id === editingRecipe) || (editingRecipe === "new" ? { name: "", persons: 4, link: "", details: "", items: [{}] } : null);
   const form = r
     ? `<form class="stack" id="recipeForm">
       <div class="row">
@@ -878,16 +857,11 @@ function wireRecipes(view, recipes) {
     editingRecipe = v;
     essen(view);
   };
-  view
-    .querySelectorAll("[data-recipe]")
-    .forEach((b) => (b.onclick = () => open(Number(b.dataset.recipe))));
+  view.querySelectorAll("[data-recipe]").forEach((b) => (b.onclick = () => open(Number(b.dataset.recipe))));
   if ($("#recipeNew")) $("#recipeNew").onclick = () => open("new");
   const form = $("#recipeForm");
   if (!form) return;
-  const wireDel = () =>
-    form
-      .querySelectorAll("[data-ing-del]")
-      .forEach((b) => (b.onclick = () => b.closest("[data-ing]").remove()));
+  const wireDel = () => form.querySelectorAll("[data-ing-del]").forEach((b) => (b.onclick = () => b.closest("[data-ing]").remove()));
   wireDel();
   $("#ingAdd").onclick = () => {
     $("#ingredients").insertAdjacentHTML("beforeend", ingredientInputs());
@@ -897,34 +871,16 @@ function wireRecipes(view, recipes) {
   form.onsubmit = async (ev) => {
     ev.preventDefault();
     const items = [...form.querySelectorAll("[data-ing]")]
-      .map((row) =>
-        Object.fromEntries(
-          [...row.querySelectorAll("[data-f]")].map((i) => [
-            i.dataset.f,
-            i.value.trim(),
-          ]),
-        ),
-      )
+      .map((row) => Object.fromEntries([...row.querySelectorAll("[data-f]")].map((i) => [i.dataset.f, i.value.trim()])))
       .filter((i) => i.name || i.amount);
     const isNew = editingRecipe === "new";
-    const ok = await quiet(
-      act(
-        isNew ? "POST" : "PUT",
-        isNew ? "/recipes" : `/recipes/${editingRecipe}`,
-        { ...formData(form), items },
-      ),
-    );
+    const ok = await quiet(act(isNew ? "POST" : "PUT", isNew ? "/recipes" : `/recipes/${editingRecipe}`, { ...formData(form), items }));
     if (ok) open(null);
   };
   if ($("#recipeDel"))
     $("#recipeDel").onclick = async () => {
       const r = recipes.find((x) => x.id === editingRecipe);
-      if (
-        !ask(
-          `Rezept „${r.name}“ löschen? Die Essen bleiben, ihre Zutaten aus dem Rezept entfallen.`,
-        )
-      )
-        return;
+      if (!ask(`Rezept „${r.name}“ löschen? Die Essen bleiben, ihre Zutaten aus dem Rezept entfallen.`)) return;
       await quiet(act("DELETE", `/recipes/${r.id}`));
       open(null);
     };
@@ -954,9 +910,7 @@ async function essen(view) {
                 `<td data-cell="${d}|${k}">${meals
                   .filter((m) => m.day === d && m.slot === k)
                   .map(mealCell)
-                  .join(
-                    "",
-                  )}<button type="button" class="btn ghost cell-add" aria-label="${v} am ${dayLabel(d)} hinzufügen">+</button></td>`,
+                  .join("")}<button type="button" class="btn ghost cell-add" aria-label="${v} am ${dayLabel(d)} hinzufügen">+</button></td>`,
             ).join("")}</tr>`,
         )
         .join("")}</tbody>
@@ -971,18 +925,10 @@ async function essen(view) {
       (td.onclick = (ev) => {
         if (ev.target.closest("a")) return;
         const item = ev.target.closest(".item");
-        const id =
-          item && Number(item.querySelector("[data-meal]").dataset.meal);
+        const id = item && Number(item.querySelector("[data-meal]").dataset.meal);
         const [day, slot] = td.dataset.cell.split("|");
         if (!id && ROLE === "read") return;
-        openMealDialog(view, {
-          meal: meals.find((m) => m.id === id),
-          day,
-          slot,
-          days,
-          people,
-          recipes,
-        });
+        openMealDialog(view, { meal: meals.find((m) => m.id === id), day, slot, days, people, recipes });
       }),
   );
 }
@@ -1251,9 +1197,9 @@ function partRow(p) {
       <button class="btn ghost icon" data-part-edit="${p.id}" aria-label="${esc(p.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></li>`;
   }
   return `<li><form class="row" data-part-form="${p.id}" style="flex:1">
-      <label class="grow2">Name <input name="name" maxlength="80" required value="${esc(p.name)}"></label>
-      <label class="grow2">Gruppe (optional) <input name="group_name" maxlength="80" value="${esc(p.group_name)}"></label>
-      <label class="mini">Faktor <input name="factor" type="number" min="0.25" max="9" step="0.25" required value="${fmtNum(p.factor)}"></label>
+      <label>Name <input name="name" maxlength="80" required value="${esc(p.name)}"></label>
+      <label>Gruppe (optional) <input name="group_name" maxlength="80" value="${esc(p.group_name)}"></label>
+      <label class="mini">Faktor <input name="factor" inputmode="decimal" required value="${fmtNum(p.factor)}"></label>
       <button class="btn danger icon" data-part-del="${p.id}" aria-label="${esc(p.name)} entfernen" title="Entfernen">${icon("trash")}</button>
       ${ibtn("save", "Speichern", { type: "submit" })}
     </form></li>`;
@@ -1277,9 +1223,9 @@ async function anwesenheit(view) {
     <h2>Teilnehmer (Personen &amp; Familien)</h2>
     <p class="muted">Diese Liste wird überall verwendet: Kosten, Essen, Wünsche und Anwesenheit. Eine Familie kann als ein Teilnehmer geführt werden. Der Faktor zählt bei Kosten und Mengen (z. B. Kind 0,5, Familie 2,5).</p>
     <form class="row nowrap" id="partForm">
-      <label class="grow2">Name <input name="name" maxlength="80" required placeholder="z. B. Anna oder Familie Müller"></label>
-      <label class="grow2">Gruppe (optional) <input name="group_name" maxlength="80" placeholder="z. B. Anna &amp; Ben"></label>
-      <label class="mini">Faktor <input name="factor" type="number" min="0.25" max="9" step="0.25" value="1" required></label>
+      <label>Name <input name="name" maxlength="80" required placeholder="z. B. Anna oder Familie Müller"></label>
+      <label>Gruppe (optional) <input name="group_name" maxlength="80" placeholder="z. B. Anna &amp; Ben"></label>
+      <label class="mini">Faktor <input name="factor" inputmode="decimal" value="1"></label>
       ${ibtn("add", "Hinzufügen", { type: "submit" })}
     </form>
     <ul class="list" style="margin-top:12px">${people.map(partRow).join("") || '<li class="muted">Noch keine Teilnehmer.</li>'}</ul>
@@ -1519,10 +1465,7 @@ function setHeader() {
 function renderFooter() {
   const ext = (href, text) =>
     `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
-  const version =
-    EVENT && EVENT.app_version
-      ? `<span>Version ${esc(EVENT.app_version)}</span>`
-      : "";
+  const version = EVENT && EVENT.app_version ? `<span>Version ${esc(EVENT.app_version)}</span>` : "";
   $("#foot").innerHTML = [
     version,
     ext(REPO_URL, "GitHub"),
@@ -1661,16 +1604,3 @@ if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("sw.js").catch(() => {});
 start();
 renderFooter();
-document.addEventListener("keydown", (e) => {
-  if (e.target && e.target.matches('input[name="factor"]')) {
-    if (!["ArrowUp", "ArrowDown", "Tab", "Enter"].includes(e.key)) {
-      e.preventDefault();
-    }
-  }
-});
-
-document.addEventListener("paste", (e) => {
-  if (e.target && e.target.matches('input[name="factor"]')) {
-    e.preventDefault();
-  }
-});

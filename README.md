@@ -19,6 +19,10 @@
 - Zugang per Magic-Link, keine Benutzerkonten
 - Docker und SQLite, installierbar als App (PWA)
 
+## Demo
+
+- Eine Demo (lesend) ist hier zu sehen: https://der-plan.grothu.net/?t=YGMyITE_2Y7w6OuCpJ-qRs76zGnirLDV
+
 ## Installation
 
     mkdir der-plan && cd der-plan

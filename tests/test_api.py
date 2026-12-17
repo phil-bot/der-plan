@@ -251,7 +251,7 @@ def test_export_import_roundtrip_and_replace():
     assert call("POST", "/import", None, {"secret": "falsch", "email": "a@b.de", "data": original})[0] == 403
     assert call("POST", "/import", None, {"secret": "geheim", "email": "a@b.de", "data": {"format": "x"}})[0] == 400
     assert call("POST", "/import", None, {"secret": "geheim", "email": "a@b.de", "data": original})[0] == 200
-    new_w = re.findall(r"\?t=([^\s]+)", SENT[-1])[0]
+    new_w = re.findall(r"https?://[^\s]*/([A-Za-z0-9_-]{20,})", SENT[-1])[0]
     a = {k: v for k, v in original.items() if k != "exported_at"}
     b = {k: v for k, v in ok("GET", "/export", new_w).items() if k != "exported_at"}
     assert a == b, "Export und Re-Import unterscheiden sich"
@@ -309,7 +309,7 @@ def test_contact_email_can_be_changed_by_writers_only():
 def test_delete_event_removes_access():
     SENT.clear()
     call("POST", "/events", None, {"secret": "geheim", "name": "Weg", "email": "a@b.de"})
-    token = re.findall(r"\?t=([^\s]+)", SENT[-1])[0]
+    token = re.findall(r"https?://[^\s]*/([A-Za-z0-9_-]{20,})", SENT[-1])[0]
     assert ok("GET", "/event", token)["name"] == "Weg"
     ok("DELETE", "/event", token)
     assert call("GET", "/event", token)[0] == 401
@@ -322,9 +322,9 @@ def test_read_only_cannot_write_but_can_export():
 
 def test_read_link_is_single_and_rotates():
     url = ok("POST", "/event/share-link", W)["url"]
-    token = re.findall(r"\?t=([^\s]+)", url)[0]
+    token = re.findall(r"https?://[^\s]*/([A-Za-z0-9_-]{20,})", url)[0]
     assert ok("GET", "/event", token)["role"] == "read"
-    second = re.findall(r"\?t=([^\s]+)", ok("POST", "/event/share-link", W)["url"])[0]
+    second = re.findall(r"https?://[^\s]*/([A-Za-z0-9_-]{20,})", ok("POST", "/event/share-link", W)["url"])[0]
     assert call("GET", "/event", token)[0] == 401          # alter Lese-Link ist ungültig
     assert ok("GET", "/event", second)["role"] == "read"
     assert call("POST", "/event/share-link", second)[0] == 403  # Nur-Lesen darf keinen Link erzeugen
@@ -333,7 +333,7 @@ def test_read_link_is_single_and_rotates():
 
 def test_read_link_stays_visible_for_writers():
     url = ok("POST", "/event/share-link", W)["url"]
-    token = re.findall(r"\?t=([^\s]+)", url)[0]
+    token = re.findall(r"https?://[^\s]*/([A-Za-z0-9_-]{20,})", url)[0]
     info = ok("GET", "/event", W)
     assert info["read_url"] == url                              # dauerhaft sichtbar
     assert "read_url" not in ok("GET", "/event", token)         # Lesende bekommen ihn nicht über die API

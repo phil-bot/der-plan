@@ -23,11 +23,11 @@ def main(argv):
     if cmd == "new-event" and len(argv) >= 3:
         eid = create_event(conn, argv[2], argv[3] if len(argv) > 3 else "", argv[4] if len(argv) > 4 else "")
         print(f"Veranstaltung {eid} angelegt.")
-        print(f"Schreiben: {public_url()}/?t={new_token(conn, eid, 'write')}")
-        print(f"Lesen:     {public_url()}/?t={new_token(conn, eid, 'read')}")
+        print(f"Schreiben: {public_url()}/{new_token(conn, eid, 'write')}")
+        print(f"Lesen:     {public_url()}/{new_token(conn, eid, 'read')}")
         return 0
     if cmd == "token" and len(argv) >= 4 and argv[3] in ("write", "read"):
-        print(f"{public_url()}/?t={new_token(conn, int(argv[2]), argv[3])}")
+        print(f"{public_url()}/{new_token(conn, int(argv[2]), argv[3])}")
         return 0
     if cmd == "revoke" and len(argv) >= 3:
         conn.execute("UPDATE access_tokens SET revoked = 1, token_plain = '' WHERE event_id = ?", (int(argv[2]),))

@@ -1,8 +1,13 @@
 "use strict";
 const REPO_URL = "https://github.com/phil-bot/der-plan";
-// Der Zugang ist der Magic-Link (?t=...) in der Adresszeile. Er bleibt dort stehen.
+// Der Zugang ist der Magic-Link (.../<Code>) in der Adresszeile. Er bleibt dort stehen.
 // Es gibt keine Liste und keine Übersicht von Veranstaltungen, auch nicht im Browser.
-const TOKEN = new URLSearchParams(location.search).get("t") || "";
+// Beide Formen gelten: .../<Code> (neu) und .../?t=<Code> (bisher)
+const PATH_CODE = (location.pathname.match(/\/([A-Za-z0-9_-]{20,})$/) || [])[1];
+const TOKEN = new URLSearchParams(location.search).get("t") || PATH_CODE || "";
+const BASE_PATH = PATH_CODE
+  ? location.pathname.slice(0, -PATH_CODE.length)
+  : location.pathname;
 let ROLE = "";
 let EVENT = null;
 let current = "kosten";
@@ -292,7 +297,7 @@ async function refreshIfIdle() {
 
 // ---------- Teilen ----------
 function currentLink() {
-  return `${location.origin}${location.pathname}?t=${encodeURIComponent(TOKEN)}`;
+  return `${location.origin}${BASE_PATH}${encodeURIComponent(TOKEN)}`;
 }
 function shareButton() {
   return ibtn("share", "Teilen", {
@@ -449,6 +454,7 @@ async function kosten(view) {
     </section>
     <section class="card">
       <h2>Ausgleich</h2>
+      ${s.unassigned_cents ? `<p class="error">${eur(s.unassigned_cents)} nicht verteilt: In der Kategorie haben alle Beteiligten Faktor 0.</p>` : ""}
       ${s.transfers.length ? `<ul class="list">${s.transfers.map((t) => `<li><span class="main">${esc(t.from)} zahlt an ${esc(t.to)}</span><span class="amt">${eur(t.amount_cents)}</span></li>`).join("")}</ul>` : '<p class="muted">Alles ausgeglichen.</p>'}
     </section>
     <section class="card">
@@ -745,6 +751,58 @@ const linkify = (t) =>
     const host = u.replace(/^https?:\/\/(www\.)?/, "").split(/[\/?#]/)[0];
     return `<a class="note-link" href="${u}" title="${u}" target="_blank" rel="noopener">↗ ${host}</a>`;
   });
+// Kleines Markdown: erst alles maskieren, dann nur bekannte Muster umsetzen
+function markdown(text) {
+  const inline = (t) =>
+    esc(t)
+      .replace(
+        /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<]+)/g,
+        (m, label, url, bare) =>
+          `<a href="${url || bare}" target="_blank" rel="noopener">${label || bare}</a>`,
+      )
+      .replace(
+        /(<a [^>]*>.*?<\/a>)|\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|`([^`]+)`/g,
+        (m, a, b, i, c) =>
+          a
+            ? a
+            : b
+              ? `<strong>${b}</strong>`
+              : i
+                ? `<em>${i}</em>`
+                : `<code>${c}</code>`,
+      );
+  let html = "",
+    list = "",
+    para = [];
+  const flush = () => {
+    if (para.length) html += `<p>${para.join("<br>")}</p>`;
+    para = [];
+    if (list) html += `</${list}>`;
+    list = "";
+  };
+  for (const line of text.split(/\r?\n/)) {
+    const h = line.match(/^#{1,4}\s+(.*)/);
+    const li = line.match(/^\s*(?:([-*+])|\d+[.)])\s+(.*)/);
+    if (h) {
+      flush();
+      html += `<h3>${inline(h[1])}</h3>`;
+    } else if (li) {
+      const tag = li[1] ? "ul" : "ol";
+      if (para.length || list !== tag) {
+        flush();
+        list = tag;
+        html += `<${tag}>`;
+      }
+      html += `<li>${inline(li[2])}</li>`;
+    } else if (!line.trim()) flush();
+    else {
+      if (list) flush();
+      para.push(inline(line));
+    }
+  }
+  flush();
+  return `<div class="md">${html}</div>`;
+}
 const recipeSelect = (recipes, selected) =>
   `<label>Rezept <select name="recipe_id"><option value="">– ohne –</option>${recipes.map((r) => `<option value="${r.id}" ${r.id === selected ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>`;
 // Zutaten werden nur angezeigt; gepflegt werden sie im Rezept
@@ -761,7 +819,7 @@ function recipeInfo(meal, recipe) {
     body = `<p class="muted">Für ${fmtNum(Math.round(meal.persons * 100) / 100)} Personen (mit Faktor)</p>
       <ul class="list">${meal.ingredients.map((i) => `<li><span class="main">${esc(i.name)}${i.quantity ? ` <span class="muted">· ${esc(i.quantity)}</span>` : ""}</span></li>`).join("")}</ul>`;
   return `${body}
-    ${recipe.details ? `<p>${linkify(recipe.details)}</p>` : ""}
+    ${recipe.details ? markdown(recipe.details) : ""}
     ${recipe.link ? `<p><a href="${esc(recipe.link)}" target="_blank" rel="noopener">Zum Rezept</a></p>` : ""}`;
 }
 function openMealDialog(view, { meal, day, slot, days, people, recipes }) {
@@ -991,20 +1049,23 @@ async function essen(view) {
 // ---------- Listen (ein Unterreiter je Liste, Packliste und Wünsche) ----------
 const NO_PERSON = "– niemand (Wunsch)";
 function listTabs(lists, items, people) {
+  const active = lists.find((l) => l.id === activeList);
   return `<section class="card list-bar">
   <div class="card-head">
   <h2>Listen</h2>
-  <div class="head-actions"><button type="button" class="btn icon" id="listPlus" aria-expanded="${listFormOpen}" aria-label="Neue Liste anlegen" title="Neue Liste">${icon("add")}</button></div>
+  <div class="head-actions">${active ? `<button type="button" class="btn ghost icon" data-list-edit="${active.id}" aria-label="${esc(active.name)} umbenennen" title="Liste umbenennen">${icon("edit")}</button>` : ""}<button type="button" class="btn icon" id="listPlus" aria-expanded="${listFormOpen}" aria-label="Neue Liste anlegen" title="Neue Liste">${icon("add")}</button></div>
   </div>
   <div class="list-bar-row">
   <div class="subtabs" role="tablist" aria-label="Listen">
   ${lists.map((l) => `<button type="button" role="tab" class="subtab" aria-selected="${l.id === activeList}" data-list-tab="${l.id}" data-allow-read>${esc(l.name)} <span class="muted">(${items.filter((i) => i.list_id === l.id).length})</span></button>`).join("")}
   </div>
   </div>
+  ${active && editingList === active.id ? listEditForm(active) : ""}
   ${
     listFormOpen
       ? `<form class="row add-row" id="listForm">
     <label class="grow2">Name der Liste <input name="name" maxlength="80" required placeholder="z. B. Spiele"></label>
+    <button type="button" class="btn ghost" id="listFormCancel">Abbrechen</button>
     ${ibtn("add", "Anlegen", { type: "submit" })}
     </form>`
       : ""
@@ -1057,23 +1118,18 @@ function listBlock(l, items, people) {
   const hint = !packPerson
     ? ``
     : `<p class="muted">Filter ${esc(label)}: ${mine.filter((i) => i.done).length} von ${mine.length} erledigt.</p>`;
-  const head =
-    editingList === l.id
-      ? listEditForm(l)
-      : `<h2>${esc(l.name)}</h2>
+  const head = `<h2>${esc(l.name)}</h2>
   <div class="head-actions">
   <span class="muted">Filter: </span><select id="packPerson" title="Filter: Wer bringt es mit?" data-allow-read>${whoOptions(people, packPerson, "Alle")}</select>
-  <button type="button" class="btn ghost icon" data-list-edit="${l.id}" aria-label="${esc(l.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button>
   </div>`;
-  return `<section class="card" aria-label="Liste ${esc(l.name)}">
-  <div class="card-head">${head}</div>
-  ${addForm(l.id, people)}
-  ${
-    bring.length
-      ? `${hint}<ul class="list">${bring.map((i) => itemRow(i, people)).join("")}</ul>`
-      : `<p class="muted">${packPerson ? `Keine Einträge von ${esc(whoLabel(packPerson, people))}.` : "Noch keine Einträge."}</p>`
-  }
-  </section>
+  const addBox =
+    ROLE === "read"
+      ? ""
+      : `<section class="card" aria-label="Eintrag hinzufügen">
+    <h2>Eintrag hinzufügen</h2>
+    ${addForm(l.id, people)}
+  </section>`;
+  return `${addBox}
   ${
     wishes.length
       ? `<section class="card" aria-label="Wünsche ${esc(l.name)}">
@@ -1081,7 +1137,15 @@ function listBlock(l, items, people) {
     <ul class="list">${wishes.map((i) => itemRow(i, people)).join("")}</ul>
     </section>`
       : ""
-  }`;
+  }
+  <section class="card" aria-label="Liste ${esc(l.name)}">
+  <div class="card-head">${head}</div>
+  ${
+    bring.length
+      ? `${hint}<ul class="list">${bring.map((i) => itemRow(i, people)).join("")}</ul>`
+      : `<p class="muted">${packPerson ? `Keine Einträge von ${esc(whoLabel(packPerson, people))}.` : "Noch keine Einträge."}</p>`
+  }
+  </section>`;
 }
 async function wuensche(view) {
   const [lists, items, people] = await Promise.all([
@@ -1115,7 +1179,14 @@ async function wuensche(view) {
         wuensche(view);
       }),
   );
+  const cancelNew = $("#listFormCancel");
+  if (cancelNew)
+    cancelNew.onclick = () => {
+      listFormOpen = false;
+      wuensche(view);
+    };
   $("#listPlus").onclick = () => {
+    editingList = null;
     listFormOpen = !listFormOpen;
     wuensche(view);
   };
@@ -1248,13 +1319,13 @@ async function wuensche(view) {
 // ---------- Teilnehmer & Anwesenheit ----------
 function partRow(p) {
   if (p.id !== editingPart) {
-    return `<li><span class="main">${esc(p.name)}${p.factor !== 1 ? ` <span class="muted">· Faktor ${fmtNum(p.factor)}</span>` : ""}${p.group_name ? `<br><span class="muted">${esc(p.group_name)}</span>` : ""}</span>
+    return `<li><span class="main">${esc(p.name)}${p.factor !== 1 ? ` <span class="muted">${factorText(p.factor)}</span>` : ""}${p.group_name ? `<br><span class="muted">${esc(p.group_name)}</span>` : ""}</span>
       <button class="btn ghost icon" data-part-edit="${p.id}" aria-label="${esc(p.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></li>`;
   }
   return `<li><form class="row" data-part-form="${p.id}" style="flex:1">
       <label class="grow2">Name <input name="name" maxlength="80" required value="${esc(p.name)}"></label>
       <label class="grow2">Gruppe (optional) <input name="group_name" maxlength="80" value="${esc(p.group_name)}"></label>
-      <label class="mini">Faktor <input name="factor" type="number" min="0.25" max="9" step="0.25" required value="${fmtNum(p.factor)}"></label>
+      ${factorField(p.factor)}
       <button class="btn danger icon" data-part-del="${p.id}" aria-label="${esc(p.name)} entfernen" title="Entfernen">${icon("trash")}</button>
       ${ibtn("save", "Speichern", { type: "submit" })}
     </form></li>`;
@@ -1262,7 +1333,7 @@ function partRow(p) {
 function refreshPresenceCounts(view) {
   view.querySelectorAll("tfoot td[data-day]").forEach((td) => {
     td.textContent = view.querySelectorAll(
-      `[data-pres-day="${td.dataset.day}"][aria-pressed="true"]`,
+      `[data-pres-day="${td.dataset.day}"][aria-pressed="true"]:not([data-zero])`,
     ).length;
   });
 }
@@ -1280,7 +1351,7 @@ async function anwesenheit(view) {
     <form class="row nowrap" id="partForm">
       <label class="grow2">Name <input name="name" maxlength="80" required placeholder="z. B. Anna oder Familie Müller"></label>
       <label class="grow2">Gruppe (optional) <input name="group_name" maxlength="80" placeholder="z. B. Anna &amp; Ben"></label>
-      <label class="mini">Faktor <input name="factor" type="number" min="0.25" max="9" step="0.25" value="1" required></label>
+      ${factorField(1)}
       ${ibtn("add", "Hinzufügen", { type: "submit" })}
     </form>
     <ul class="list" style="margin-top:12px">${people.map(partRow).join("") || '<li class="muted">Noch keine Teilnehmer.</li>'}</ul>
@@ -1298,14 +1369,14 @@ async function anwesenheit(view) {
               `<tr><th scope="row">${esc(p.name)}</th>${days
                 .map((d) => {
                   const on = here.has(`${p.id}|${d}`);
-                  return `<td><button type="button" class="dot ${on ? "on" : ""}" aria-pressed="${on}" data-pres-pid="${p.id}" data-pres-day="${d}"
+                  return `<td><button type="button" class="dot ${on ? "on" : ""}" aria-pressed="${on}" data-pres-pid="${p.id}" ${p.factor ? "" : "data-zero"} data-pres-day="${d}"
           aria-label="${esc(p.name)} am ${dayLabel(d)}: ${on ? "anwesend" : "abwesend"}">${on ? "✓" : ""}</button></td>`;
                 })
                 .join("")}</tr>`,
           )
           .join("") || '<tr><td class="muted">Noch keine Teilnehmer.</td></tr>'
       }</tbody>
-      <tfoot><tr><th scope="row">Anwesend</th>${days.map((d) => `<td class="count" data-day="${d}">${people.filter((p) => here.has(`${p.id}|${d}`)).length}</td>`).join("")}</tr></tfoot>
+      <tfoot><tr><th scope="row">Anwesend</th>${days.map((d) => `<td class="count" data-day="${d}">${people.filter((p) => p.factor && here.has(`${p.id}|${d}`)).length}</td>`).join("")}</tr></tfoot>
     </table></div>
   </section>`;
   view.innerHTML = peopleCard + (days.length ? calendar : noDatesCard());
@@ -1395,6 +1466,10 @@ async function einstellungen(view) {
     <p class="muted">Der Zeitraum bestimmt die Tage in Essensplan und Anwesenheit. Beide Daten angeben oder beide leer lassen.</p>
   </section>
   <section class="card">
+    <h2>Darstellung</h2>
+    <label>Farbschema (nur in diesem Browser) <select id="palette" data-allow-read>${PALETTES.map(([k, l]) => `<option value="${k}" ${k === (document.documentElement.dataset.palette || "") ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+  </section>
+  <section class="card">
     <h2>Teilen</h2>
     <div class="stack" id="shareBox"></div>
   </section>
@@ -1420,6 +1495,7 @@ async function einstellungen(view) {
     </div>
   </section>`;
   renderShare($("#shareBox"));
+  $("#palette").onchange = (ev) => setPalette(ev.target.value);
   wireFilePickers();
 
   $("#evForm").onsubmit = async (ev) => {
@@ -1612,7 +1688,7 @@ function renderInvalid(message) {
   $("#tabs").innerHTML = "";
   $("#view").innerHTML = `<section class="card"><h2>Zugang nicht möglich</h2>
     <p>${esc(message)}</p>
-    <p class="muted">Öffne den Link aus deiner E-Mail vollständig, inklusive der Zeichen nach „?t=“.</p></section>`;
+    <p class="muted">Öffne den Link aus deiner E-Mail vollständig, inklusive aller Zeichen am Ende.</p></section>`;
 }
 async function openEvent() {
   EVENT = await api("GET", "/event");
@@ -1620,6 +1696,114 @@ async function openEvent() {
   setHeader();
   await show(current);
 }
+// Faktor: Chip in der Zeile, Eingabe im kleinen Dialog
+const FACTORS = [
+  [0, "Baby/Tier"],
+  [0.25, "Kleinkind"],
+  [0.5, "Kind"],
+  [0.75, "Jugendlich"],
+  [1, "Erwachsen"],
+  [2, "Paar"],
+  [2.5, "Familie"],
+  [3, "Familie"],
+  [3.5, "Familie"],
+  [4, "Großfamilie"],
+  [5, "Großfamilie"],
+];
+// Gruppen für den Dialog
+const FACTOR_GROUPS = [
+  ["Nur zählen", [0]],
+  ["Kinder/Jugendliche", [0.25, 0.5, 0.75]],
+  ["Erwachsene/Paare", [1, 2]],
+  ["Familien", [2.5, 3, 3.5]],
+  ["Großfamilien", [4, 5]],
+];
+const factorText = (v) => {
+  // Ab 2,5 gilt jeder Wert als Familie, ab 4 als Großfamilie
+  const n = Number(v);
+  const label =
+    n >= 4
+      ? "Großfamilie"
+      : n >= 2.5
+        ? "Familie"
+        : (FACTORS.find(([f]) => f === n) || [])[1];
+  return `× ${fmtNum(n)}${label ? ` (${label})` : ""}`;
+};
+// Das versteckte Textfeld trägt den Wert (defaultValue bleibt für "ungespeichert" erhalten)
+const factorField = (v) =>
+  `<div class="mini factor-field"><span class="lbl">Faktor</span><input type="text" name="factor" value="${v}" hidden><button type="button" class="btn ghost" data-factor aria-haspopup="dialog" aria-label="Faktor ${fmtNum(Number(v))} ändern">${fmtNum(Number(v))}</button></div>`;
+
+document.addEventListener("click", (ev) => {
+  const chip = ev.target.closest("[data-factor]");
+  if (!chip || chip.disabled) return;
+  const input = chip.parentElement.querySelector("input");
+  const dlg = document.createElement("dialog");
+  dlg.className = "share-dialog factor-dialog";
+  const before = input.value;
+  dlg.innerHTML = `<h2>Faktor</h2>
+    <p class="muted">Der Faktor gewichtet Kosten und Essensmengen (1 = ein Erwachsener). Mit 0 wird jemand nur aufgezählt.</p>
+    <div class="stepper"><button type="button" class="btn ghost" data-step="-0.25" aria-label="Faktor verringern">−</button><output aria-live="polite"></output><button type="button" class="btn ghost" data-step="0.25" aria-label="Faktor erhöhen">+</button></div>
+    <div class="presets">${FACTOR_GROUPS.map(([title, values]) => `<span class="muted">${title}</span><span class="preset-row">${values.map((f) => `<button type="button" class="btn ghost" data-set="${f}">${fmtNum(f)}</button>`).join("")}</span>`).join("")}</div>
+    <div class="row end"><button type="button" class="btn ghost" data-cancel>Abbrechen</button><button type="button" class="btn" data-ok>Fertig</button></div>`;
+  const set = (v) => {
+    input.value = Math.min(9, Math.max(0, v));
+    chip.textContent = fmtNum(Number(input.value));
+    chip.setAttribute("aria-label", `Faktor ${chip.textContent} ändern`);
+    dlg.querySelector("output").textContent = fmtNum(Number(input.value));
+    dlg
+      .querySelectorAll("[data-set]")
+      .forEach((b) =>
+        b.setAttribute("aria-pressed", b.dataset.set === input.value),
+      );
+  };
+  dlg.onclick = (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.step) set(Number(input.value) + Number(b.dataset.step));
+    else if (b.dataset.set) set(Number(b.dataset.set));
+    else dlg.close("ok" in b.dataset ? "ok" : "");
+  };
+  // Abbrechen und Esc stellen den alten Wert wieder her
+  dlg.addEventListener("close", () => {
+    if (dlg.returnValue !== "ok") set(Number(before));
+    dlg.remove();
+  });
+  document.body.append(dlg);
+  set(Number(input.value));
+  dlg.showModal();
+});
+
+// "Bis" folgt "Von": die Dauer bleibt gleich
+document.addEventListener("change", (ev) => {
+  const from = ev.target;
+  if (from.name !== "date_from" || !from.value) return;
+  const to = from.form.elements.date_to;
+  const prev = from.dataset.prev || from.defaultValue;
+  const days =
+    prev && to.value >= prev ? Date.parse(to.value) - Date.parse(prev) : 0;
+  to.value = new Date(Date.parse(from.value) + days).toISOString().slice(0, 10);
+  from.dataset.prev = from.value;
+});
+
+// Farbschema nur in diesem Browser
+const PALETTES = [
+  ["", "Standard"],
+  ["meer", "Meer"],
+  ["beere", "Beere"],
+  ["sonne", "Sonne"],
+];
+const PALETTE_KEY = "der-plan-farben";
+function setPalette(name) {
+  document.documentElement.dataset.palette = name;
+  try {
+    localStorage.setItem(PALETTE_KEY, name);
+  } catch {}
+}
+try {
+  document.documentElement.dataset.palette =
+    localStorage.getItem(PALETTE_KEY) || "";
+} catch {}
+
 async function start() {
   $("#brand").onclick = () => {
     if (!EVENT) return;

@@ -4,7 +4,7 @@
 
 - Eine Veranstaltung wird mit Geheimwort, Name, E-Mail-Adresse und optionalem Zeitraum angelegt oder aus einer
   Exportdatei importiert. Die Mail enthält den Bearbeiten-Link und einen Nur-Lesen-Link.
-- Der Link enthält einen zufälligen Token (`?t=...`). Der Token bleibt in der Adresszeile.
+- Der Link enthält einen zufälligen Token (`.../<Code>`, ältere Links mit `?t=<Code>` gelten weiter). Der Token bleibt in der Adresszeile.
 - Es gibt keine Übersicht, Liste oder Suche von Veranstaltungen. Ohne Link gibt es keinen Zugang.
 - Der Bearbeiten-Link wird nur als SHA-256-Hash gespeichert. Den Nur-Lesen-Link speichert die App zusätzlich im Klartext,
   damit er in den Einstellungen und im Teilen-Dialog jederzeit wieder angezeigt werden kann.

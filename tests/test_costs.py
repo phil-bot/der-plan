@@ -34,6 +34,13 @@ def test_presence_days_weights_balance():
     assert bal[1] == -750 and bal[2] == 750
 
 
+def test_factor_zero_is_never_charged():
+    cats = {1: {"participants": [1, 2], "presence_mode": "none"}, 2: {"participants": [2], "presence_mode": "none"}}
+    exps = [{"category_id": 1, "payer_id": 1, "amount_cents": 1001},
+            {"category_id": 2, "payer_id": 1, "amount_cents": 500}]
+    assert balances([1, 2], cats, exps, factors={1: 1, 2: 0}) == {1: 0, 2: 0}
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

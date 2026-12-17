@@ -20,7 +20,7 @@ from urllib.parse import urlparse, unquote
 
 from app import mail, retention, transfer
 from app.recipes import day_persons, recipes_list, scaled, amount_text, shopping_ingredients
-from app.costs import balances, settle, participants_json
+from app.costs import balances, expense_shares, settle, participants_json
 from app.db import connect, resolve, new_token, create_event, copy_structure, touch_event, read_link_token, revoke_read_tokens
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
@@ -156,10 +156,12 @@ def participant_or_none(conn, eid, value):
 
 
 def extract_token(value):
-    """Akzeptiert einen Token oder einen kompletten Link mit ?t=."""
+    """Akzeptiert einen Token oder einen kompletten Link (.../<Code> oder ?t=)."""
     value = (value or "").strip()
     m = re.search(r"[?&]t=([^&#]+)", value)
-    return unquote(m.group(1)) if m else value
+    if m:
+        return unquote(m.group(1))
+    return value.split("#")[0].split("?")[0].rstrip("/").rsplit("/", 1)[-1]
 
 
 def mail_body(name, write_link, read_link):
@@ -205,7 +207,7 @@ def finish_create(conn, eid, email, keep=False):
     wt, rt = new_token(conn, eid, "write"), new_token(conn, eid, "read")
     base = public_url()
     try:
-        mail.send(email, f"DER PLAN: Zugang zu „{name}“", mail_body(name, f"{base}/?t={wt}", f"{base}/?t={rt}"))
+        mail.send(email, f"DER PLAN: Zugang zu „{name}“", mail_body(name, f"{base}/{wt}", f"{base}/{rt}"))
     except mail.MailError:
         conn.execute("DELETE FROM events WHERE id = ?", (eid,))
         conn.commit()
@@ -261,7 +263,7 @@ def event_info(ctx, _):
     if ctx["role"] == "write":  # Adresse und Lese-Link sieht nur, wer schreiben darf
         info["contact_email"] = e["contact_email"]
         token = read_link_token(conn, ctx["eid"])
-        info["read_url"] = f"{public_url()}/?t={token}" if token else None
+        info["read_url"] = f"{public_url()}/{token}" if token else None
     return info
 
 
@@ -285,7 +287,7 @@ def share_read_link(ctx, _):
     conn, eid = ctx["conn"], ctx["eid"]
     revoke_read_tokens(conn, eid)
     token = new_token(conn, eid, "read")
-    return {"url": f"{public_url()}/?t={token}"}
+    return {"url": f"{public_url()}/{token}"}
 
 
 @route("PATCH", r"/api/event/contact", write=True)
@@ -343,7 +345,7 @@ def add_participant(ctx, _):
     try:
         conn.execute("INSERT INTO participants (event_id, name, group_name, factor) VALUES (?, ?, ?, ?)",
                      (ctx["eid"], text(d.get("name"), 80, "Name"), str(d.get("group_name", "")).strip()[:80],
-                      number(d.get("factor") or 1, "Faktor", 0, 100)))
+                      number(1 if d.get("factor") in (None, "") else d["factor"], "Faktor", 0, 9)))
     except sqlite3.IntegrityError:
         raise ApiError(400, "Diesen Teilnehmer gibt es schon.")
     conn.commit()
@@ -355,7 +357,7 @@ def update_participant(ctx, match):
     d, conn, eid = ctx["body"], ctx["conn"], ctx["eid"]
     pid = own_id(conn, "participants", eid, match.group(1), "Teilnehmer")
     if d.get("factor") not in (None, ""):
-        factor = number(d["factor"], "Faktor", 0, 100)
+        factor = number(d["factor"], "Faktor", 0, 9)
         conn.execute("UPDATE participants SET factor = ? WHERE id = ? AND event_id = ?", (factor, pid, eid))
     try:
         conn.execute("UPDATE participants SET name = ?, group_name = ? WHERE id = ? AND event_id = ?",
@@ -400,7 +402,11 @@ def cost_state(conn, eid):
     bal = balances([p["id"] for p in people], cat_map, exps, presence_map(conn, eid),
                    {p["id"]: p["factor"] for p in people})
     names = {p["id"]: p["name"] for p in people}
+    factors = {p["id"]: p["factor"] for p in people}
+    unassigned = sum(e["amount_cents"] for e in exps
+                     if not expense_shares(e, cat_map[e["category_id"]], {}, factors))
     return {
+        "unassigned_cents": unassigned,
         "persons": people,
         "categories": cats,
         "expenses": exps,
@@ -838,7 +844,8 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         if "/api/revision" in self.path:  # alle 3 Sekunden, würde das Log füllen
             return
-        sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
+        line = re.sub(r"([?&]t=|/)[A-Za-z0-9_-]{20,}", r"\1***", fmt % args)  # Zugangscode nicht loggen
+        sys.stderr.write("%s - %s\n" % (self.address_string(), line))
 
     def send_json(self, status, payload):
         data = json.dumps(payload, ensure_ascii=False).encode()
@@ -882,7 +889,8 @@ class Handler(BaseHTTPRequestHandler):
     def dispatch(self, method):
         url = urlparse(self.path)
         if method == "GET" and not url.path.startswith("/api/"):
-            return self.send_static("index.html" if url.path in ("/", "") else url.path.lstrip("/"))
+            page = url.path in ("/", "") or re.fullmatch(r"/[A-Za-z0-9_-]{20,}", url.path)
+            return self.send_static("index.html" if page else url.path.lstrip("/"))
         for m, pattern, fn, auth, write, limit in ROUTES:
             match = pattern.match(url.path)
             if not match or m != method:

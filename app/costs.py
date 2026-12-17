@@ -49,8 +49,6 @@ def expense_shares(e, cat, presence, factors=None):
         by_days = {p: base[p] * len(presence.get(p, set())) for p in parts}
         if sum(by_days.values()) > 0:
             weights = by_days
-    if sum(weights.values()) == 0:
-        return split_share(e["amount_cents"], parts)
     return weighted_share(e["amount_cents"], weights)
 
 
@@ -60,8 +58,11 @@ def balances(persons, categories, expenses, presence=None, factors=None):
     bal = {pid: 0 for pid in persons}
     for e in expenses:
         cat = categories[e["category_id"]]
+        shares = expense_shares(e, cat, presence, factors)
+        if not shares:  # niemand zählt (alle Faktor 0): Ausgabe bleibt außen vor
+            continue
         bal[e["payer_id"]] = bal.get(e["payer_id"], 0) + e["amount_cents"]
-        for pid, share in expense_shares(e, cat, presence, factors).items():
+        for pid, share in shares.items():
             bal[pid] = bal.get(pid, 0) - share
     return bal
 

@@ -833,3 +833,8 @@ details summary { cursor: pointer; padding: 10px 0; }
 .slots .pill.free { min-width: 72px; border-style: dashed; }
 
 .cal .time-chip { display: block; margin: 2px auto 0; padding: 2px 4px; font: inherit; font-size: .7rem; white-space: nowrap; background: none; border: 1px solid currentColor; border-radius: 6px; color: inherit; cursor: pointer; }
+
+[hidden] { display: none !important; }
+.grid > .wide { grid-column: 1 / -1; }
+.list li.cost { flex-wrap: wrap; }
+.list li.cost > form { flex: 1 1 100%; }

@@ -1,11 +1,11 @@
 // Cached nur die statische Oberfläche. API-Antworten werden nie zwischengespeichert.
-const CACHE = "der-plan-shell-v31";
+const CACHE = "der-plan-shell-v32";
 const SHELL = [
-  "./", "index.html", "style.css", "app.js", "manifest.webmanifest",
-  "icon.svg", "favicon.svg",
-  "favicon-16.png", "favicon-16-dark.png", "favicon-32.png", "favicon-32-dark.png",
-  "icon-192.png", "icon-192-dark.png", "icon-512.png", "icon-512-dark.png", "icon-maskable-512.png",
-  "apple-touch-icon.png",
+  "./", "index.html", "css/tokens.css", "css/layout.css", "css/controls.css", "css/components.css", "css/views.css", "css/themes.css", "js/core/config.js", "js/core/dom.js", "js/core/datum.js", "js/core/refresh.js", "js/ui/formulare.js", "js/ui/personen.js", "js/ui/teilen.js", "js/ui/faktor.js", "js/ui/farben.js", "js/views/kosten.js", "js/views/einkauf.js", "js/views/essen.js", "js/views/listen.js", "js/views/anwesenheit.js", "js/views/planung.js", "js/views/einstellungen.js", "js/app.js", "manifest.webmanifest",
+  "media/icon.svg", "media/favicon.svg",
+  "media/favicon-16.png", "media/favicon-16-dark.png", "media/favicon-32.png", "media/favicon-32-dark.png",
+  "media/icon-192.png", "media/icon-192-dark.png", "media/icon-512.png", "media/icon-512-dark.png", "media/icon-maskable-512.png",
+  "media/apple-touch-icon.png",
 ];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))));

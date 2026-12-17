@@ -1,0 +1,95 @@
+/* Upload-Feld im Look der Buttons */
+.filepick {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.filepick .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+  border-style: dashed;
+}
+.filepick .btn span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.filepick .btn.has-file {
+  border-style: solid;
+  border-color: var(--accent);
+}
+.row.nowrap-file {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+/* Name und Zeitraum: Name schmal in eigener Zeile, Von und Bis nebeneinander */
+.ev-form > label.name {
+  flex: 2 1 200px;
+}
+.ev-form > label.date {
+  flex: 1 1 0;
+}
+@media (max-width: 560px) {
+  .ev-form > label.name {
+    flex: 1 1 100%;
+  }
+}
+
+/* Essen: Kalenderfelder und Rezept-Editor */
+.row.end { justify-content: flex-end; }
+td[data-cell] { cursor: pointer; }
+.cell-add { width: 100%; justify-content: center; opacity: 0.6; }
+dialog.share-dialog { max-height: 90vh; overflow-y: auto; }
+[hidden] { display: none !important; }
+#ingAdd { margin-top: 8px; }
+
+/* Gericht als Kachel, Notiz-Links klein und klar davon getrennt */
+table.cal .item .linkbtn { display: block; width: 100%; text-align: left; font-weight: 600; text-decoration: none; color: inherit; }
+table.cal .item { border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; cursor: pointer; }
+table.cal .item:hover { border-color: currentColor; }
+a.note-link { font-size: 0.85em; font-weight: 400; white-space: nowrap; }
+.calendar-wrap .cal-title { padding: 10px 14px 0; }
+/* verdeckt den Spalt links neben der fixierten Spalte */
+table.cal thead th:first-child, table.cal tbody th, table.cal tfoot th { box-shadow: inset -1px 0 var(--line), -3px 0 0 var(--card); }
+table.cal thead th:first-child, table.cal tbody th, table.cal tfoot th { left: -1px; }
+
+/* Meldungen fest am unteren Bildschirmrand */
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 100;
+  max-width: calc(100% - 32px); width: max-content; padding: 10px 16px; border-radius: 8px; background: #1f2a44; color: #fff; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3); }
+
+/* Faktor: Chip und Dialog */
+.factor-field { display: flex; flex-direction: column; flex: 0 0 auto; }
+.factor-field .btn { min-height: var(--h); white-space: nowrap; }
+.factor-dialog .stepper { display: flex; align-items: center; justify-content: center; gap: var(--gap); margin-bottom: var(--gap); }
+.factor-dialog .stepper .btn { min-width: var(--h); min-height: var(--h); touch-action: manipulation; }
+.factor-dialog output { min-width: 3em; text-align: center; font-size: 1.3rem; }
+.presets { display: grid; grid-template-columns: auto auto; align-items: center; gap: 6px var(--gap); margin-bottom: var(--gap-l); font-size: var(--fs-s); }
+.preset-row { display: flex; gap: 6px; }
+.preset-row .btn { min-width: 44px; justify-content: center; }
+.presets [aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.factor-field .btn { min-width: 3.5em; justify-content: center; }
+.factor-dialog h2 { margin-top: 0; }
+
+/* Markdown */
+.md { overflow-wrap: anywhere; }
+.md ul, .md ol { padding-left: 1.4em; }
+
+/* Zimmer, Fahrten, Uhrzeiten */
+.cal .times { display: block; max-width: 6em; margin: 0 auto; font-size: .7rem; }
+.cal .times:empty { display: none; }
+details summary { cursor: pointer; padding: 10px 0; }
+@media (max-width: 420px) { .tabs button { min-width: 0; padding-left: 2px; padding-right: 2px; } }
+.plan { display: flex; flex-direction: column; gap: var(--gap-l); }
+.slots { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.slots .pill { min-height: var(--h); }
+.slots .pill.free { min-width: 72px; border-style: dashed; }
+
+.cal .time-chip { display: block; margin: 2px auto 0; padding: 2px 4px; font: inherit; font-size: .7rem; white-space: nowrap; background: none; border: 1px solid currentColor; border-radius: 6px; color: inherit; cursor: pointer; }
+
+[hidden] { display: none !important; }
+.grid > .wide { grid-column: 1 / -1; }
+.list li.cost { flex-wrap: wrap; }
+.list li.cost > form { flex: 1 1 100%; }

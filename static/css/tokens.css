@@ -1,0 +1,68 @@
+/* ---------- Design-Tokens ---------- */
+:root {
+  color-scheme: light dark;
+  --bg: #f6f4ef;
+  --card: #fff;
+  --ink: #1d2a44;
+  --muted: #6b7280;
+  --accent: #2f6f5e;
+  --on-accent: #fff;
+  --danger: #b42318;
+  --line: #e5e1d8;
+  --focus: #f0b429;
+  --r: 8px; /* Felder, Buttons, Chips, kleine Flächen */
+  --r-lg: 12px; /* Karten und Dialoge */
+  --gap: 10px; /* Standardabstand in Zeilen und Spalten */
+  --gap-l: 14px; /* Abstand zwischen Karten */
+  --h: 36px; /* Mindesthöhe aller Bedienelemente */
+  --fs-s: 0.9rem; /* Bedienelemente, Hinweise, Beschriftungen */
+  --fs-xs: 0.8rem; /* Tags und Kleinstes */
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141a26;
+    --card: #1d2535;
+    --ink: #eef1f6;
+    --muted: #9aa4b8;
+    --accent: #5fb89f;
+    --on-accent: #0f1f1a;
+    --danger: #ff8a80;
+    --line: #2c3850;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+/* iOS Safari vergrößert sonst eigenmächtig Text, z. B. in der letzten Kalenderspalte */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  font:
+    16px/1.45 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+h1,
+h2,
+h3 {
+  font-weight: 650;
+}
+h2 {
+  font-size: 1.1rem;
+  margin: 0.4rem 0 0.6rem;
+}
+h3 {
+  font-size: 1rem;
+  margin: 1.1rem 0 0.4rem;
+}

@@ -1,0 +1,209 @@
+/* Formulare: Felder füllen immer die ganze Zeilenbreite, Buttons behalten ihre Größe */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+  align-items: flex-end;
+  width: 100%;
+}
+.row p {
+  margin: 0;
+  flex: 1 1 100%;
+}
+.add-row {
+  margin: 6px 0 var(--gap);
+}
+label {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-s);
+  color: var(--muted);
+  gap: 4px;
+  flex: 1 1 140px;
+  min-width: 0;
+}
+label.narrow {
+  flex: 1 1 160px;
+}
+label.mini {
+  flex: 1 1 130px;
+}
+label.grow2 {
+  flex: 2 1 220px;
+}
+/* In Spalten-Layouts ist flex-basis die Höhe: dort keine Mindesthöhe, sonst entsteht eine große Lücke unter jedem Feld */
+.stack > label {
+  flex: 0 0 auto;
+}
+label.check {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--ink);
+  font-size: var(--fs-s);
+  flex: 0 0 auto;
+}
+label.check input {
+  margin-top: 2px;
+}
+input,
+select,
+textarea {
+  font: inherit;
+  font-size: var(--fs-s);
+  padding: 7px var(--gap);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--bg);
+  color: var(--ink);
+  min-width: 0;
+}
+/* iOS zoomt beim Antippen in Felder mit weniger als 16px Schrift (gilt nur für iPhone/iPad) */
+@supports (-webkit-touch-callout: none) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+textarea {
+  min-height: 6rem;
+  line-height: 1.4;
+  resize: vertical;
+}
+a:not(.btn) {
+  color: var(--accent);
+}
+label > input:not([type="checkbox"]):not([type="radio"]),
+label > select,
+label > textarea {
+  width: 100%;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+select {
+  min-height: var(--h);
+  line-height: 1.3;
+}
+input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: var(--accent);
+}
+form > .btn,
+.row > .btn {
+  flex: 0 0 auto;
+}
+/* Eingabezeile mit Plus-Button: Felder teilen sich den Platz, der Button bleibt in derselben Zeile (auch auf dem Handy) */
+.row.nowrap {
+  flex-wrap: nowrap;
+}
+.row.nowrap > label {
+  flex: 1 1 0;
+}
+.row.nowrap > label.grow2 {
+  flex: 2 1 0;
+}
+.row.sep {
+  margin-top: var(--gap);
+  padding-top: var(--gap);
+  border-top: 1px solid var(--line);
+}
+/* Datumsfelder: iOS Safari zeichnet sie sonst mit eigener Mindestbreite und Höhe */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: var(--h);
+  text-align: left;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.3em;
+  margin: 0;
+  padding: 0;
+}
+input[type="date"]::-webkit-datetime-edit {
+  padding: 0;
+}
+
+/* Buttons: eine Größe, ein Radius für alle */
+.btn {
+  font: inherit;
+  font-size: var(--fs-s);
+  line-height: 1.3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--h);
+  padding: 7px 12px;
+  border-radius: var(--r);
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
+  text-decoration: none;
+}
+.btn.ghost {
+  background: none;
+  color: var(--ink);
+  border-color: var(--line);
+}
+.btn.danger {
+  background: none;
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.btn.icon {
+  width: var(--h);
+  padding: 0;
+  flex: 0 0 auto;
+}
+.btn svg {
+  display: block;
+  flex: 0 0 auto;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+a.btn {
+  display: inline-flex;
+}
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.tabs button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Teilen-Dialog */
+dialog.share-dialog {
+  width: min(92vw, 460px);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--card);
+  color: var(--ink);
+}
+.dialog-head {
+  margin-bottom: 0;
+  flex-wrap: nowrap;
+}
+.dialog-head .btn {
+  margin-left: auto;
+}
+dialog.share-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+}

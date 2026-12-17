@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="static/icon-dark.svg">
-    <img src="static/icon-light.svg" alt="" width="128" height="128">
+    <source media="(prefers-color-scheme: dark)" srcset="static/media/icon-dark.svg">
+    <img src="static/media/icon-light.svg" alt="" width="128" height="128">
   </picture>
 </p>
 

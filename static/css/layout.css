@@ -1,0 +1,180 @@
+/* Kopfzeile */
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--gap);
+  padding: 8px 16px;
+  position: sticky;
+  top: 0;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  z-index: 20;
+}
+.top h1 {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: inherit;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  max-width: 100%;
+  min-height: 44px;
+  margin: 0 0 0 -4px;
+  padding: 4px 10px 4px 4px;
+  border: 0;
+  border-radius: var(--r);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.brand img {
+  display: block;
+  flex: 0 0 auto;
+}
+.who {
+  min-width: 0;
+  font-size: 1.35rem;
+  font-weight: 650;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who:empty {
+  display: none;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+}
+.tabs button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: var(--h);
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink);
+  padding: 7px 12px;
+  border-radius: var(--r);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-s);
+}
+.tabs button svg {
+  display: block;
+  flex: 0 0 auto;
+}
+.tab-label {
+  white-space: nowrap;
+}
+/* Schmale Displays: nur Icons, gleich breit und mittig. Der Text bleibt für Screenreader erhalten. */
+@media (max-width: 880px) {
+  .tabs {
+    justify-content: center;
+  }
+  .tabs button {
+    flex: 1 1 0;
+    max-width: 88px;
+    padding: 7px 0;
+  }
+  .tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+.tabs button[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.tabs:empty {
+  display: none;
+}
+.view {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+/* Karten und Raster */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: var(--gap-l);
+  margin-bottom: var(--gap-l);
+}
+.grid {
+  display: grid;
+  gap: var(--gap-l);
+  grid-template-columns: 1fr;
+}
+@media (min-width: 760px) {
+  .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+.split {
+  display: grid;
+  gap: var(--gap-l);
+  grid-template-columns: 1fr;
+}
+@media (min-width: 900px) {
+  .split {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.sub {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: var(--gap) 12px;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.card-head h2,
+.card-head h3 {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.card-head form {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+.head-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}

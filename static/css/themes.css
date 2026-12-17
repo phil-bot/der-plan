@@ -1,0 +1,13 @@
+/* Farbschemen */
+:root[data-palette="meer"] { --bg: #f1f5f8; --accent: #1f6390; }
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="meer"] { --bg: #121b24; --card: #1b2733; --accent: #6cb8e6; --on-accent: #121b24; --line: #2a3a4b; }
+}
+:root[data-palette="beere"] { --bg: #f8f3f6; --accent: #8c2f66; }
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="beere"] { --bg: #1c141c; --card: #281d28; --accent: #e58fc0; --on-accent: #1c141c; --line: #3f2d3e; }
+}
+:root[data-palette="sonne"] { --bg: #fbf6ec; --accent: #9a5200; }
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="sonne"] { --bg: #1b1710; --card: #282219; --accent: #f0b354; --on-accent: #1b1710; --line: #40372a; }
+}

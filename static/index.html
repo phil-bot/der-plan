@@ -16,43 +16,48 @@
     />
     <title>DER PLAN</title>
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="media/favicon.svg" type="image/svg+xml" />
     <link
       rel="icon"
-      href="favicon-32.png"
+      href="media/favicon-32.png"
       type="image/png"
       sizes="32x32"
       media="(prefers-color-scheme: light)"
     />
     <link
       rel="icon"
-      href="favicon-32-dark.png"
+      href="media/favicon-32-dark.png"
       type="image/png"
       sizes="32x32"
       media="(prefers-color-scheme: dark)"
     />
     <link
       rel="icon"
-      href="favicon-16.png"
+      href="media/favicon-16.png"
       type="image/png"
       sizes="16x16"
       media="(prefers-color-scheme: light)"
     />
     <link
       rel="icon"
-      href="favicon-16-dark.png"
+      href="media/favicon-16-dark.png"
       type="image/png"
       sizes="16x16"
       media="(prefers-color-scheme: dark)"
     />
-    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="apple-touch-icon" href="media/apple-touch-icon.png" />
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/layout.css" />
+    <link rel="stylesheet" href="css/controls.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/views.css" />
+    <link rel="stylesheet" href="css/themes.css" />
   </head>
   <body>
     <header class="top">
       <h1>
         <button type="button" id="brand" class="brand" title="Zur Startansicht">
-          <img src="icon.svg" alt="DER PLAN" width="32" height="32" />
+          <img src="media/icon.svg" alt="DER PLAN" width="32" height="32" />
           <span id="who" class="who"></span>
         </button>
       </h1>
@@ -62,6 +67,22 @@
     <main id="view" class="view"><p class="muted">Lade…</p></main>
     <footer id="foot" class="foot"></footer>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-    <script src="app.js"></script>
+    <script src="js/core/config.js"></script>
+    <script src="js/core/dom.js"></script>
+    <script src="js/core/datum.js"></script>
+    <script src="js/core/refresh.js"></script>
+    <script src="js/ui/formulare.js"></script>
+    <script src="js/ui/personen.js"></script>
+    <script src="js/ui/teilen.js"></script>
+    <script src="js/ui/faktor.js"></script>
+    <script src="js/ui/farben.js"></script>
+    <script src="js/views/kosten.js"></script>
+    <script src="js/views/einkauf.js"></script>
+    <script src="js/views/essen.js"></script>
+    <script src="js/views/listen.js"></script>
+    <script src="js/views/anwesenheit.js"></script>
+    <script src="js/views/planung.js"></script>
+    <script src="js/views/einstellungen.js"></script>
+    <script src="js/app.js"></script>
   </body>
 </html>

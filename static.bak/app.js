@@ -447,28 +447,14 @@ async function kosten(view) {
   const catNames = Object.fromEntries(s.categories.map((c) => [c.id, c.name]));
   view.innerHTML = `
   <div class="grid">
-    <section class="card">
-      <h2>Neue Ausgabe</h2>
-      ${people.length ? "" : '<p class="muted">Lege zuerst Teilnehmer unter „Teilnehmer &amp; Anwesenheit“ an.</p>'}
-      <p class="muted">Fahrtkosten ohne eingetragene Fahrt: Kategorie „Fahrtkosten“ wählen.</p>
-      <form class="row" id="expForm">
-        <label>Beschreibung <input name="description" maxlength="200" required></label>
-        <label>Betrag (€) <input name="amount" inputmode="decimal" required></label>
-        <label>Kategorie <select name="category_id" required>${s.categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}${s.categories.some((c) => c.name === TRAVEL) ? "" : `<option value="new">${TRAVEL}</option>`}</select></label>
-        <label>Bezahlt von <select name="payer_id" required>${participantOptions(people, null, "–")}</select></label>
-        <label>Datum <input name="incurred_on" type="date"></label>
-        ${ibtn("save", "Speichern", { type: "submit" })}
-      </form>
+    <section class="card wide">
+      <div class="card-head">
+        <h2>Ausgaben</h2>
+        <button type="button" class="btn icon" id="expPlus" aria-expanded="${expFormOpen}" aria-label="Neue Ausgabe" title="Neue Ausgabe">${icon("add")}</button>
+      </div>
+      ${expFormOpen ? newExpense(s, names) : ""}
+      ${s.expenses.length || s.rides.some((r) => r.amount_cents) ? `<ul class="list">${s.expenses.map((e) => expenseRow(e, s, names, catNames)).join("")}${s.rides.filter((r) => r.amount_cents).map((r) => rideCost(r, names)).join("")}</ul>` : '<p class="muted">Noch keine Ausgaben.</p>'}
     </section>
-    ${s.rides.some((r) => !r.amount_cents) ? `<section class="card">
-      <h2>Fahrtkosten zu einer Fahrt</h2>
-      <form class="row" id="rideForm">
-        ${choice("Fahrt", "ride", "", s.rides.filter((r) => !r.amount_cents).map((r) => [r.id, esc(rideTitle(r, names))]))}
-        <label>Betrag (€) <input name="amount" inputmode="decimal" required></label>
-        ${choice("Verteilen auf", "split", "riders", SPLITS)}
-        ${ibtn("save", "Speichern", { type: "submit" })}
-      </form>
-    </section>` : ""}
     <section class="card">
       <h2>Ausgleich</h2>
       ${s.unassigned_cents ? `<p class="error">${eur(s.unassigned_cents)} nicht verteilt: In der Kategorie haben alle Beteiligten Faktor/Personen 0.</p>` : ""}
@@ -479,11 +465,7 @@ async function kosten(view) {
       <ul class="list">${s.balances.map((b) => `<li><span class="main">${esc(b.name)}</span><span class="amt ${b.balance_cents >= 0 ? "pos" : "neg"}">${eur(b.balance_cents)}</span></li>`).join("")}</ul>
       <p class="muted">Positiv = bekommt Geld zurück, negativ = schuldet.</p>
     </section>
-    <section class="card">
-      <h2>Ausgaben</h2>
-      ${s.expenses.length || s.rides.some((r) => r.amount_cents) ? `<ul class="list">${s.expenses.map((e) => expenseRow(e, s, names, catNames)).join("")}${s.rides.filter((r) => r.amount_cents).map((r) => rideCost(r, names)).join("")}</ul>` : '<p class="muted">Noch keine Ausgaben.</p>'}
-    </section>
-    <section class="card" style="grid-column:1/-1">
+    <section class="card wide">
       <div class="card-head">
         <h2>Kategorien und Verteilung</h2>
         <button type="button" class="btn icon" id="catPlus" aria-expanded="${catFormOpen}" aria-label="Neue Kategorie anlegen" title="Neue Kategorie">${icon("add")}</button>
@@ -502,27 +484,51 @@ async function kosten(view) {
       ${s.categories.map((c) => catBox(c, people)).join("")}
     </section>
   </div>`;
-  $("#expForm").onsubmit = async (ev) => {
-    ev.preventDefault();
-    const body = formData(ev.target);
-    if (body.category_id === "new") {
-      const r = await quiet(act("POST", "/costs/categories", { name: TRAVEL }));
-      const cat = r && (await api("GET", "/costs")).categories.find((c) => c.name === TRAVEL);
-      if (!cat) return kosten(view);
-      await quiet(act("PUT", `/costs/categories/${cat.id}`, { participant_ids: people.map((p) => p.id) }));
-      body.category_id = cat.id;
-    }
-    await quiet(act("POST", "/costs/expenses", body));
+  $("#expPlus").onclick = () => {
+    expFormOpen = !expFormOpen;
     kosten(view);
   };
-  if ($("#rideForm"))
-    $("#rideForm").onsubmit = (ev) => {
-      ev.preventDefault();
-      const { ride, ...change } = formData(ev.target);
-      saveRide(ride, change);
+  const form = $("#expForm");
+  if (form) {
+    const sync = () => {
+      const travel = form.category_id.value === "travel";
+      const ride = travel && form.ride.value !== "";
+      const show = (name, on) => {
+        form[name].disabled = !on;
+        form[name].closest("label").hidden = !on;
+      };
+      show("ride", travel);
+      show("split", ride);
+      ["description", "payer_id", "incurred_on"].forEach((n) => show(n, !ride));
     };
+    form.category_id.onchange = form.ride.onchange = sync;
+    sync();
+    $("#expCancel").onclick = () => {
+      expFormOpen = false;
+      kosten(view);
+    };
+    form.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const { ride, split, ...body } = formData(form);
+      if (ride) {
+        expFormOpen = false;
+        return saveRide(ride, { amount: body.amount, split });
+      }
+      if (body.category_id === "travel") {
+        let cat = s.categories.find((c) => c.name === TRAVEL);
+        if (!cat) {
+          if (!(await quiet(act("POST", "/costs/categories", { name: TRAVEL })))) return;
+          cat = (await api("GET", "/costs")).categories.find((c) => c.name === TRAVEL);
+          await quiet(act("PUT", `/costs/categories/${cat.id}`, { participant_ids: people.map((p) => p.id) }));
+        }
+        body.category_id = cat.id;
+      }
+      if (await quiet(act("POST", "/costs/expenses", body))) expFormOpen = false;
+      kosten(view);
+    };
+  }
   view.querySelectorAll("[data-exp-edit]").forEach((b) => (b.onclick = () => {
-    editingExpense = Number(b.dataset.expEdit) || null;
+    editingExpense = editingExpense === Number(b.dataset.expEdit) ? null : Number(b.dataset.expEdit);
     kosten(view);
   }));
   view.querySelectorAll("[data-exp-form]").forEach((f) => (f.onsubmit = async (ev) => {
@@ -530,11 +536,13 @@ async function kosten(view) {
     if (await quiet(act("PUT", "/costs/expenses/" + f.dataset.expForm, formData(f)))) editingExpense = null;
     kosten(view);
   }));
-  view.querySelectorAll("[data-ren-cat]").forEach((b) => (b.onclick = async () => {
-    const cat = s.categories.find((c) => c.id === Number(b.dataset.renCat));
-    const name = prompt("Neuer Name der Kategorie", cat.name);
-    if (!name || !name.trim()) return;
-    await quiet(act("PUT", `/costs/categories/${cat.id}`, { name }));
+  view.querySelectorAll("[data-cat-edit]").forEach((b) => (b.onclick = () => {
+    editingCat = editingCat === Number(b.dataset.catEdit) ? null : Number(b.dataset.catEdit);
+    kosten(view);
+  }));
+  view.querySelectorAll("[data-cat-form]").forEach((f) => (f.onsubmit = async (ev) => {
+    ev.preventDefault();
+    if (await quiet(act("PUT", `/costs/categories/${f.dataset.catForm}`, formData(f)))) editingCat = null;
     kosten(view);
   }));
   view.querySelectorAll("[data-del-exp]").forEach(
@@ -552,7 +560,7 @@ async function kosten(view) {
     kosten(view);
   };
   view.querySelectorAll("[data-ride-edit]").forEach((b) => (b.onclick = () => {
-    editingRide = Number(b.dataset.rideEdit) || null;
+    editingRide = editingRide === Number(b.dataset.rideEdit) ? null : Number(b.dataset.rideEdit);
     kosten(view);
   }));
   view.querySelectorAll("[data-ride-form]").forEach((f) => (f.onsubmit = (ev) => {
@@ -623,32 +631,49 @@ const SPLITS = [["riders", "Insassen inkl. Fahrer"], ["all", "alle Teilnehmer"]]
 const rideTitle = (r, names) =>
   [`${r.direction === "hin" ? "Hinfahrt" : "Rückfahrt"} mit ${names[r.driver_id] || "?"}`, r.origin, r.time].filter(Boolean).join(", ");
 const euroInput = (cents) => (cents / 100).toFixed(2).replace(".", ",");
+let expFormOpen = false;
 let editingExpense = null;
+let editingRide = null;
+let editingCat = null;
+function newExpense(s, names) {
+  const cats = s.categories.filter((c) => c.name !== TRAVEL).map((c) => [c.id, esc(c.name)]);
+  const rides = s.rides.filter((r) => !r.amount_cents).map((r) => [r.id, esc(rideTitle(r, names))]);
+  return `${s.persons.length ? "" : '<p class="muted">Lege zuerst Teilnehmer unter „Teilnehmer &amp; Anwesenheit“ an.</p>'}
+  <form class="row add-row" id="expForm">
+    ${choice("Kategorie", "category_id", "", [...cats, ["travel", TRAVEL]])}
+    ${choice("Fahrt", "ride", "", [["", "ohne Fahrt"], ...rides])}
+    ${field("Beschreibung", "description", "", 'maxlength="200" required')}
+    ${field("Betrag (€)", "amount", "", 'inputmode="decimal" required')}
+    ${choice("Verteilen auf", "split", "riders", SPLITS)}
+    <label>Bezahlt von <select name="payer_id" required>${participantOptions(s.persons, null, "–")}</select></label>
+    ${field("Datum", "incurred_on", "", 'type="date"')}
+    ${ibtn("save", "Speichern", { type: "submit" })}
+    ${ibtn("close", "Abbrechen", { cls: "ghost", attrs: 'id="expCancel"' })}
+  </form>`;
+}
+// Zeile mit Stift; das Bearbeiten-Formular erscheint darunter
+const costLine = (title, info, cents, attrs, form) =>
+  `<li class="cost"><span class="main">${esc(title)}<br><span class="muted">${info}</span></span><span class="amt">${eur(cents)}</span>${ibtn("edit", "Bearbeiten", { cls: "ghost", attrs })}${form}</li>`;
 function expenseRow(e, s, names, catNames) {
-  if (e.id !== editingExpense)
-    return `<li><span class="main">${esc(e.description)}<br><span class="muted">${esc(catNames[e.category_id])} · ${esc(names[e.payer_id] || "?")} · ${esc(e.incurred_on)}</span></span><span class="amt">${eur(e.amount_cents)}</span>${ibtn("edit", "Bearbeiten", { cls: "ghost", attrs: `data-exp-edit="${e.id}"` })}<button class="btn danger icon" data-del-exp="${e.id}" aria-label="Ausgabe ${esc(e.description)} löschen" title="Löschen">${icon("trash")}</button></li>`;
-  return `<li><form class="row" data-exp-form="${e.id}" style="flex:1">
+  const form = e.id !== editingExpense ? "" : `<form class="row" data-exp-form="${e.id}">
     ${field("Beschreibung", "description", e.description, 'maxlength="200" required')}
     ${field("Betrag (€)", "amount", euroInput(e.amount_cents), 'inputmode="decimal" required')}
     ${choice("Kategorie", "category_id", e.category_id, s.categories.map((c) => [c.id, esc(c.name)]))}
     <label>Bezahlt von <select name="payer_id" required>${participantOptions(s.persons, e.payer_id, "–")}</select></label>
     ${field("Datum", "incurred_on", e.incurred_on, 'type="date"')}
-    ${ibtn("close", "Abbrechen", { cls: "ghost", attrs: 'data-exp-edit=""' })}
+    ${ibtn("trash", "Ausgabe löschen", { cls: "danger", attrs: `data-del-exp="${e.id}"` })}
     ${ibtn("save", "Speichern", { type: "submit" })}
-  </form></li>`;
+  </form>`;
+  return costLine(e.description, `${esc(catNames[e.category_id])} · ${esc(names[e.payer_id] || "?")} · ${esc(e.incurred_on)}`, e.amount_cents, `data-exp-edit="${e.id}"`, form);
 }
-let editingRide = null;
 function rideCost(r, names) {
-  const title = rideTitle(r, names);
-  if (r.id !== editingRide)
-    return `<li><span class="main">${esc(title)}<br><span class="muted">Fahrtkosten, ${r.split === "all" ? "auf alle umgelegt" : "auf die Insassen verteilt"}</span></span><span class="amt">${eur(r.amount_cents)}</span>${ibtn("edit", "Bearbeiten", { cls: "ghost", attrs: `data-ride-edit="${r.id}"` })}</li>`;
-  return `<li><form class="row" data-ride-form="${r.id}" style="flex:1">
-    <label>Betrag (€) <input name="amount" inputmode="decimal" required value="${euroInput(r.amount_cents)}"></label>
-    ${choice("Verteilen auf", "split", r.split, [["riders", "Insassen inkl. Fahrer"], ["all", "alle Teilnehmer"]])}
+  const form = r.id !== editingRide ? "" : `<form class="row" data-ride-form="${r.id}">
+    ${field("Betrag (€)", "amount", euroInput(r.amount_cents), 'inputmode="decimal" required')}
+    ${choice("Verteilen auf", "split", r.split, SPLITS)}
     ${ibtn("trash", "Kosten entfernen", { cls: "danger", attrs: `data-ride-clear="${r.id}"` })}
-    ${ibtn("close", "Abbrechen", { cls: "ghost", attrs: 'data-ride-edit=""' })}
     ${ibtn("save", "Speichern", { type: "submit" })}
-  </form></li>`;
+  </form>`;
+  return costLine(rideTitle(r, names), `Fahrtkosten, ${r.split === "all" ? "auf alle umgelegt" : "auf die Insassen verteilt"}`, r.amount_cents, `data-ride-edit="${r.id}"`, form);
 }
 function catBox(c, people) {
   return `
@@ -656,9 +681,13 @@ function catBox(c, people) {
     <div class="cat-head">
       <strong class="cat-name">${esc(c.name)}</strong>
       <select class="cat-mode" data-mode="${c.id}" aria-label="Verteilung für ${esc(c.name)}">${MODES.map(([k, v]) => `<option value="${k}" ${k === c.presence_mode ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>
-      ${ibtn("edit", "Umbenennen", { cls: "ghost", attrs: `data-ren-cat="${c.id}"` })}
-      <button type="button" class="btn danger icon" data-del-cat="${c.id}" aria-label="Kategorie ${esc(c.name)} löschen" title="Löschen">${icon("trash")}</button>
+      ${ibtn("edit", "Bearbeiten", { cls: "ghost", attrs: `data-cat-edit="${c.id}"` })}
     </div>
+    ${c.id !== editingCat ? "" : `<form class="row add-row" data-cat-form="${c.id}">
+      ${field("Name", "name", c.name, 'maxlength="80" required')}
+      ${ibtn("trash", "Kategorie löschen", { cls: "danger", attrs: `data-del-cat="${c.id}"` })}
+      ${ibtn("save", "Speichern", { type: "submit" })}
+    </form>`}
     <div class="pills">${people.map((p) => `<button type="button" class="pill" aria-pressed="${c.participant_ids.includes(p.id)}" data-cat-pill="${c.id}" data-pid="${p.id}">${esc(p.name)}</button>`).join("")}</div>
     ${c.participant_ids.length ? "" : '<p class="error">Niemand ausgewählt. Diese Kategorie verteilt nichts.</p>'}
   </div>`;
@@ -1596,8 +1625,7 @@ async function planView(view, cfg) {
     const seated = item.members.flatMap((m) => Array(m.persons).fill(person(m.participant_id)));
     const free = cfg.capacity(item) - seated.length;
     const open = people.filter((p) => p.id !== item.driver_id && rest(p, item));
-    const editor = ibtn("trash", `${cfg.name} löschen`, { cls: "danger", attrs: `data-delete="${item.id}"` }) +
-      ibtn("close", "Abbrechen", { cls: "ghost", attrs: 'data-edit=""' });
+    const editor = ibtn("trash", `${cfg.name} löschen`, { cls: "danger", attrs: `data-delete="${item.id}"` });
     return `<section class="card">
       <div class="card-head"><h2>${esc(cfg.title(item, person))}</h2>${ibtn("edit", "Bearbeiten", { cls: "ghost", attrs: `data-edit="${key}"` })}</div>
       ${editingPlan === key ? form(item, editor) : ""}

@@ -167,3 +167,14 @@ Die Ausgabe enthält Links. Nur im Terminal des Betreibers verwenden.
 - Keine Benutzerkonten. Wer einen Bearbeiten-Link hat, hat volle Rechte.
 - Die Aktualisierung ist ein Abfragen im Abstand von 3 Sekunden, kein Echtzeit-Abgleich.
 
+
+## Faktor/Personen, Zeiten, Zimmer, Fahrten
+
+- **Faktor/Personen** gewichtet Kosten und Mengen. Für Betten und Autoplätze wird aufgerundet (2,5 = 3), 0 belegt nichts.
+- **Ankunft und Abreise:** optional „ab“ und „bis“ je Tag. Kosten und Mengen rechnen weiter in ganzen Tagen.
+- **Zimmeraufteilung:** Familien lassen sich auf mehrere Zimmer verteilen. Überbelegung wird markiert, nicht verhindert.
+- **Fahrgemeinschaften:** „Freie Plätze“ zählt nur Mitfahrer. Autos lassen sich nicht überbuchen.
+- **Fahrtkosten:** Der Fahrer ist Zahler. Je Fahrt wählbar: Insassen inklusive Fahrer (bei geteilten Familien anteilig)
+  oder alle Teilnehmer. Die eigene Familie des Fahrers zählt als mitfahrend, soweit sie nicht in anderen Autos eingetragen ist.
+- **Plätze vergeben:** „+“ in einem freien Feld antippen und Person wählen (je Tipp ein Platz). Ein belegtes Feld antippen gibt den Platz frei.
+- **Fahrtkosten** stehen unter „Kosten“ in der Ausgabenliste und lassen sich dort ändern oder entfernen.

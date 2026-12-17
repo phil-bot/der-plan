@@ -5,6 +5,7 @@ Beträge werden in Cent (ganzzahlig) gerechnet. Jeder Teilnehmer zählt mit sein
   'presence_days' jeder zahlt pro Anwesenheitstag denselben Anteil (wer länger bleibt, zahlt mehr)
 """
 import json
+import math
 
 
 def split_share(amount_cents, participants):
@@ -88,3 +89,25 @@ def settle(bal):
 
 def participants_json(value):
     return json.dumps(sorted(set(value)))
+
+
+def places(factor):
+    """Betten bzw. Sitzplätze eines Teilnehmers: Faktor/Personen aufgerundet."""
+    return math.ceil(factor - 1e-9)
+
+
+def ride_shares(ride, rides, factors):
+    """{pid: anteil_cent}. 'all': alle nach Faktor. 'riders': Insassen inklusive Fahrer,
+    bei geteilten Familien anteilig nach der Personenzahl im Auto."""
+    if ride["split"] == "all":
+        weights = {p: round(f * 100) for p, f in factors.items()}
+    else:
+        driver = ride["driver_id"]
+        same = [r for r in rides if r["direction"] == ride["direction"]]
+        away = sum(m["persons"] for r in same for m in r["members"] if m["participant_id"] == driver)
+        own = max(places(factors[driver]) - away, 0) / sum(r["driver_id"] == driver for r in same)
+        inside = {m["participant_id"]: m["persons"] for m in ride["members"]}
+        inside[driver] = own
+        weights = {p: round(factors[p] * 100 * min(n / places(factors[p]), 1)) if places(factors[p]) else 0
+                   for p, n in inside.items()}
+    return weighted_share(ride["amount_cents"], weights)

@@ -20,7 +20,7 @@ from urllib.parse import urlparse, unquote
 
 from app import mail, retention, transfer
 from app.recipes import day_persons, recipes_list, scaled, amount_text, shopping_ingredients
-from app.costs import balances, expense_shares, settle, participants_json
+from app.costs import balances, expense_shares, settle, participants_json, places, ride_shares
 from app.db import connect, resolve, new_token, create_event, copy_structure, touch_event, read_link_token, revoke_read_tokens
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
@@ -35,7 +35,7 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_BODY = 1_000_000
 MAX_IMPORT_BODY = 6_000_000
 # Tabellen, deren IDs bei Zuordnungen geprüft werden
-OWNED = {"participants", "wish_lists", "cost_categories", "meals", "recipes"}
+OWNED = {"expenses", "rooms", "rides", "participants", "wish_lists", "cost_categories", "meals", "recipes"}
 
 
 class ApiError(Exception):
@@ -345,7 +345,7 @@ def add_participant(ctx, _):
     try:
         conn.execute("INSERT INTO participants (event_id, name, group_name, factor) VALUES (?, ?, ?, ?)",
                      (ctx["eid"], text(d.get("name"), 80, "Name"), str(d.get("group_name", "")).strip()[:80],
-                      number(1 if d.get("factor") in (None, "") else d["factor"], "Faktor", 0, 9)))
+                      number(1 if d.get("factor") in (None, "") else d["factor"], "Faktor/Personen", 0, 9)))
     except sqlite3.IntegrityError:
         raise ApiError(400, "Diesen Teilnehmer gibt es schon.")
     conn.commit()
@@ -357,7 +357,7 @@ def update_participant(ctx, match):
     d, conn, eid = ctx["body"], ctx["conn"], ctx["eid"]
     pid = own_id(conn, "participants", eid, match.group(1), "Teilnehmer")
     if d.get("factor") not in (None, ""):
-        factor = number(d["factor"], "Faktor", 0, 9)
+        factor = number(d["factor"], "Faktor/Personen", 0, 9)
         conn.execute("UPDATE participants SET factor = ? WHERE id = ? AND event_id = ?", (factor, pid, eid))
     try:
         conn.execute("UPDATE participants SET name = ?, group_name = ? WHERE id = ? AND event_id = ?",
@@ -374,6 +374,8 @@ def delete_participant(ctx, match):
     pid = own_id(conn, "participants", eid, match.group(1), "Teilnehmer")
     if conn.execute("SELECT 1 FROM expenses WHERE payer_id = ?", (pid,)).fetchone():
         raise ApiError(400, "Der Teilnehmer hat Ausgaben als Zahlende. Erst die Ausgaben löschen.")
+    if conn.execute("SELECT 1 FROM rides WHERE driver_id = ? AND amount_cents > 0", (pid,)).fetchone():
+        raise ApiError(400, "Der Teilnehmer ist Fahrer einer Fahrt mit Kosten. Erst die Fahrt ändern.")
     for c in conn.execute("SELECT id, participant_ids FROM cost_categories WHERE event_id = ?", (eid,)).fetchall():
         parts = [x for x in json.loads(c["participant_ids"]) if x != pid]
         conn.execute("UPDATE cost_categories SET participant_ids = ? WHERE id = ?", (json.dumps(parts), c["id"]))
@@ -401,12 +403,23 @@ def cost_state(conn, eid):
     cat_map = {c["id"]: {"participants": c["participant_ids"], "presence_mode": c["presence_mode"]} for c in cats}
     bal = balances([p["id"] for p in people], cat_map, exps, presence_map(conn, eid),
                    {p["id"]: p["factor"] for p in people})
+    rides = rides_list(conn, eid)
+    ride_unassigned = 0
+    for r in rides:
+        shares = ride_shares(r, rides, {p["id"]: p["factor"] for p in people})
+        if not shares:
+            ride_unassigned += r["amount_cents"]
+            continue
+        bal[r["driver_id"]] += r["amount_cents"]
+        for pid, share in shares.items():
+            bal[pid] -= share
     names = {p["id"]: p["name"] for p in people}
     factors = {p["id"]: p["factor"] for p in people}
     unassigned = sum(e["amount_cents"] for e in exps
                      if not expense_shares(e, cat_map[e["category_id"]], {}, factors))
     return {
-        "unassigned_cents": unassigned,
+        "unassigned_cents": unassigned + ride_unassigned,
+        "rides": rides,
         "persons": people,
         "categories": cats,
         "expenses": exps,
@@ -431,6 +444,20 @@ def add_expense(ctx, _):
                  "VALUES (?, ?, ?, ?, ?, COALESCE(NULLIF(?, ''), date('now')))",
                  (eid, cat, payer, text(d.get("description", ""), 200, "Beschreibung"),
                   euro_to_cents(d.get("amount")), valid_date(d.get("incurred_on"), "Datum")))
+    conn.commit()
+    return cost_state(conn, eid)
+
+
+@route("PUT", r"/api/costs/expenses/(\d+)", write=True)
+def update_expense(ctx, match):
+    conn, d, eid = ctx["conn"], ctx["body"], ctx["eid"]
+    item = own_id(conn, "expenses", eid, match.group(1), "Ausgabe")
+    cat = own_id(conn, "cost_categories", eid, d.get("category_id"), "Kategorie")
+    payer = own_id(conn, "participants", eid, d.get("payer_id"), "Zahlende Person")
+    conn.execute("UPDATE expenses SET category_id = ?, payer_id = ?, description = ?, amount_cents = ?, "
+                 "incurred_on = COALESCE(NULLIF(?, ''), incurred_on) WHERE id = ?",
+                 (cat, payer, text(d.get("description", ""), 200, "Beschreibung"),
+                  euro_to_cents(d.get("amount")), valid_date(d.get("incurred_on"), "Datum"), item))
     conn.commit()
     return cost_state(conn, eid)
 
@@ -816,7 +843,7 @@ def delete_wish(ctx, match):
 # ---------- Anwesenheit (je Teilnehmer und Tag) ----------
 @route("GET", r"/api/presence")
 def presence_route(ctx, _):
-    return rows(ctx["conn"], "SELECT participant_id, day FROM presence WHERE event_id = ? ORDER BY day",
+    return rows(ctx["conn"], "SELECT participant_id, day, time_from, time_to FROM presence WHERE event_id = ? ORDER BY day",
                 (ctx["eid"],))
 
 
@@ -832,8 +859,133 @@ def set_presence(ctx, _):
         conn.execute("INSERT OR IGNORE INTO presence (event_id, participant_id, day) VALUES (?, ?, ?)", (eid, pid, day))
     else:
         conn.execute("DELETE FROM presence WHERE event_id = ? AND participant_id = ? AND day = ?", (eid, pid, day))
+    if d.get("present") and "time_from" in d:
+        times = [str(d.get(k) or "") for k in ("time_from", "time_to")]
+        if any(t and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t) for t in times):
+            raise ApiError(400, "Bitte Uhrzeiten als HH:MM angeben")
+        conn.execute("UPDATE presence SET time_from = ?, time_to = ? WHERE participant_id = ? AND day = ?",
+                     (*times, pid, day))
     conn.commit()
     return presence_route(ctx, None)
+
+
+# ---------- Zimmer und Fahrten ----------
+def with_members(conn, eid, table, members, key, order):
+    out = rows(conn, f"SELECT * FROM {table} WHERE event_id = ? ORDER BY {order}", (eid,))
+    for item in out:
+        item["members"] = rows(conn, f"SELECT participant_id, persons FROM {members} WHERE {key} = ?", (item["id"],))
+    return out
+
+
+def rooms_list(conn, eid):
+    return with_members(conn, eid, "rooms", "room_members", "room_id", "name, id")
+
+
+def rides_list(conn, eid):
+    return with_members(conn, eid, "rides", "ride_members", "ride_id", "direction, time, id")
+
+
+def check_places(conn, eid):
+    """Niemand ist öfter verplant, als er Personen hat. Autos dürfen nicht überbucht werden, Zimmer schon."""
+    rides = rides_list(conn, eid)
+    for p in participants_list(conn, eid):
+        def used(items):
+            return sum(m["persons"] for i in items for m in i["members"] if m["participant_id"] == p["id"])
+        limit = places(p["factor"])
+        if used(rooms_list(conn, eid)) > limit:
+            raise ApiError(400, f"{p['name']}: mehr Betten als Personen ({limit})")
+        for way in ("hin", "rueck"):
+            same = [r for r in rides if r["direction"] == way]
+            drives = any(r["driver_id"] == p["id"] for r in same)
+            if used(same) > (max(limit - 1, 0) if drives else limit):
+                raise ApiError(400, f"{p['name']}: auf dieser Strecke schon verplant")
+    for r in rides:
+        if sum(m["persons"] for m in r["members"]) > r["seats"]:
+            raise ApiError(400, "Nicht genug freie Plätze in diesem Auto")
+
+
+def save_checked(ctx, listing):
+    try:
+        check_places(ctx["conn"], ctx["eid"])
+    except ApiError:
+        ctx["conn"].rollback()
+        raise
+    ctx["conn"].commit()
+    return listing(ctx["conn"], ctx["eid"])
+
+
+def room_fields(ctx):
+    d = ctx["body"]
+    return {"name": text(d.get("name"), 80, "Name"), "beds": int(number(d.get("beds"), "Betten", 1, 99))}
+
+
+def ride_fields(ctx):
+    d = ctx["body"]
+    driver = participant_or_none(ctx["conn"], ctx["eid"], d.get("driver_id"))
+    if driver is None:
+        raise ApiError(400, "Bitte einen Fahrer angeben")
+    if d.get("direction") not in ("hin", "rueck") or d.get("split", "riders") not in ("riders", "all"):
+        raise ApiError(400, "Ungültige Richtung oder Verteilung")
+    cost = {}
+    if "amount" in d:
+        amount = number(str(d.get("amount") or 0).replace(",", "."), "Betrag", 0, 100000)
+        cost["amount_cents"] = round(amount * 100)
+    if "split" in d:
+        cost["split"] = d["split"]
+    return {**cost, "driver_id": driver, "direction": d["direction"],
+            "origin": str(d.get("origin", "")).strip()[:120], "time": str(d.get("time", "")).strip()[:40],
+            "seats": int(number(d.get("seats"), "Freie Plätze", 0, 60))}
+
+
+def register(table, members, key, what, listing, fields):
+    def read(ctx, _):
+        return listing(ctx["conn"], ctx["eid"])
+
+    def save(ctx, match):
+        conn, eid, values = ctx["conn"], ctx["eid"], fields(ctx)
+        if match.groups():
+            item = own_id(conn, table, eid, match.group(1), what)
+            conn.execute(f"UPDATE {table} SET {', '.join(k + ' = ?' for k in values)} WHERE id = ?",
+                         (*values.values(), item))
+            if table == "rides":
+                conn.execute("DELETE FROM ride_members WHERE ride_id = ? AND participant_id = ?",
+                             (item, values["driver_id"]))
+        else:
+            conn.execute(f"INSERT INTO {table} (event_id, {', '.join(values)}) VALUES (?{', ?' * len(values)})",
+                         (eid, *values.values()))
+        return save_checked(ctx, listing)
+
+    def delete(ctx, match):
+        item = own_id(ctx["conn"], table, ctx["eid"], match.group(1), what)
+        ctx["conn"].execute(f"DELETE FROM {table} WHERE id = ?", (item,))
+        ctx["conn"].commit()
+        return read(ctx, None)
+
+    def assign(ctx, match):
+        conn, eid, d = ctx["conn"], ctx["eid"], ctx["body"]
+        item = own_id(conn, table, eid, match.group(1), what)
+        pid = participant_or_none(conn, eid, d.get("participant_id"))
+        if pid is None:
+            raise ApiError(400, "Bitte einen Teilnehmer angeben")
+        if table == "rides" and conn.execute("SELECT 1 FROM rides WHERE id = ? AND driver_id = ?", (item, pid)).fetchone():
+            raise ApiError(400, "Der Fahrer sitzt schon im Auto")
+        persons = int(number(d.get("persons"), "Personen", 0, 60))
+        conn.execute(f"DELETE FROM {members} WHERE {key} = ? AND participant_id = ?", (item, pid))
+        if persons:
+            conn.execute(f"INSERT INTO {members} (event_id, {key}, participant_id, persons) VALUES (?, ?, ?, ?)",
+                         (eid, item, pid, persons))
+        return save_checked(ctx, listing)
+
+    base = f"/api/{table}"
+    route("GET", base)(read)
+    route("POST", base, write=True)(save)
+    route("PUT", base + r"/(\d+)", write=True)(save)
+    route("DELETE", base + r"/(\d+)", write=True)(delete)
+    route("PUT", base + r"/(\d+)/members", write=True)(assign)
+
+
+register("rooms", "room_members", "room_id", "Zimmer", rooms_list, room_fields)
+register("rides", "ride_members", "ride_id", "Fahrt", rides_list, ride_fields)
 
 
 # ---------- HTTP ----------

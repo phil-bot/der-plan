@@ -821,3 +821,15 @@ table.cal thead th:first-child, table.cal tbody th, table.cal tfoot th { left: -
 @media (prefers-color-scheme: dark) {
   :root[data-palette="sonne"] { --bg: #1b1710; --card: #282219; --accent: #f0b354; --on-accent: #1b1710; --line: #40372a; }
 }
+
+/* Zimmer, Fahrten, Uhrzeiten */
+.cal .times { display: block; max-width: 6em; margin: 0 auto; font-size: .7rem; }
+.cal .times:empty { display: none; }
+details summary { cursor: pointer; padding: 10px 0; }
+@media (max-width: 420px) { .tabs button { min-width: 0; padding-left: 2px; padding-right: 2px; } }
+.plan { display: flex; flex-direction: column; gap: var(--gap-l); }
+.slots { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.slots .pill { min-height: var(--h); }
+.slots .pill.free { min-width: 72px; border-style: dashed; }
+
+.cal .time-chip { display: block; margin: 2px auto 0; padding: 2px 4px; font: inherit; font-size: .7rem; white-space: nowrap; background: none; border: 1px solid currentColor; border-radius: 6px; color: inherit; cursor: pointer; }

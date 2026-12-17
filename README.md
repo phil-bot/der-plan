@@ -19,6 +19,8 @@
 - Zugang per Magic-Link, keine Benutzerkonten
 - Docker und SQLite, installierbar als App (PWA)
 
+Außerdem: Anwesenheitszeiten, Zimmeraufteilung und Fahrgemeinschaften mit Fahrtkosten.
+
 ## Demo
 
 - Eine Demo (lesend) ist hier zu sehen: https://der-plan.grothu.net/YGMyITE_2Y7w6OuCpJ-qRs76zGnirLDV

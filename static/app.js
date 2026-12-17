@@ -27,6 +27,8 @@ const TABS = [
   ["essen", "Essen"],
   ["wuensche", "Listen"],
   ["anwesenheit", "Teilnehmer & Anwesenheit"],
+  ["zimmer", "Zimmeraufteilung"],
+  ["fahrten", "Fahrgemeinschaften"],
   ["einstellungen", "Einstellungen"],
 ];
 const SLOTS = [
@@ -57,6 +59,8 @@ const ask = (msg) => window.confirm(msg);
 
 // Icons (Pfade im 24er-Raster). Jeder Icon-Button bekommt aria-label und title.
 const ICONS = {
+  bed: "M7 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9a4 4 0 0 0-4-4z",
+  car: "M19 6c-.2-.6-.8-1-1.4-1H6.4c-.7 0-1.2.4-1.4 1l-2 6v8h3v-2h12v2h3v-8l-2-6zM6.5 15a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm11 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM5 10l1.5-3.5h11L19 10H5z",
   edit: "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
   trash:
     "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
@@ -191,6 +195,8 @@ const TAB_ICONS = {
   wuensche: "list",
   anwesenheit: "people",
   einstellungen: "settings",
+  zimmer: "bed",
+  fahrten: "car",
 };
 // Text bleibt im Dokument (für Screenreader); bei schmalem Display blendet das CSS ihn aus und zeigt nur das Icon.
 function renderTabs() {
@@ -207,6 +213,8 @@ const RENDERERS = {
   wuensche,
   anwesenheit,
   einstellungen,
+  zimmer,
+  fahrten,
 };
 async function renderView(view) {
   await RENDERERS[current](view);
@@ -442,19 +450,28 @@ async function kosten(view) {
     <section class="card">
       <h2>Neue Ausgabe</h2>
       ${people.length ? "" : '<p class="muted">Lege zuerst Teilnehmer unter „Teilnehmer &amp; Anwesenheit“ an.</p>'}
-      ${s.categories.length ? "" : '<p class="muted">Lege zuerst unten unter „Kategorien und Verteilung“ eine Kategorie an.</p>'}
+      <p class="muted">Fahrtkosten ohne eingetragene Fahrt: Kategorie „Fahrtkosten“ wählen.</p>
       <form class="row" id="expForm">
         <label>Beschreibung <input name="description" maxlength="200" required></label>
         <label>Betrag (€) <input name="amount" inputmode="decimal" required></label>
-        <label>Kategorie <select name="category_id" required>${s.categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></label>
+        <label>Kategorie <select name="category_id" required>${s.categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}${s.categories.some((c) => c.name === TRAVEL) ? "" : `<option value="new">${TRAVEL}</option>`}</select></label>
         <label>Bezahlt von <select name="payer_id" required>${participantOptions(people, null, "–")}</select></label>
         <label>Datum <input name="incurred_on" type="date"></label>
         ${ibtn("save", "Speichern", { type: "submit" })}
       </form>
     </section>
+    ${s.rides.some((r) => !r.amount_cents) ? `<section class="card">
+      <h2>Fahrtkosten zu einer Fahrt</h2>
+      <form class="row" id="rideForm">
+        ${choice("Fahrt", "ride", "", s.rides.filter((r) => !r.amount_cents).map((r) => [r.id, esc(rideTitle(r, names))]))}
+        <label>Betrag (€) <input name="amount" inputmode="decimal" required></label>
+        ${choice("Verteilen auf", "split", "riders", SPLITS)}
+        ${ibtn("save", "Speichern", { type: "submit" })}
+      </form>
+    </section>` : ""}
     <section class="card">
       <h2>Ausgleich</h2>
-      ${s.unassigned_cents ? `<p class="error">${eur(s.unassigned_cents)} nicht verteilt: In der Kategorie haben alle Beteiligten Faktor 0.</p>` : ""}
+      ${s.unassigned_cents ? `<p class="error">${eur(s.unassigned_cents)} nicht verteilt: In der Kategorie haben alle Beteiligten Faktor/Personen 0.</p>` : ""}
       ${s.transfers.length ? `<ul class="list">${s.transfers.map((t) => `<li><span class="main">${esc(t.from)} zahlt an ${esc(t.to)}</span><span class="amt">${eur(t.amount_cents)}</span></li>`).join("")}</ul>` : '<p class="muted">Alles ausgeglichen.</p>'}
     </section>
     <section class="card">
@@ -464,7 +481,7 @@ async function kosten(view) {
     </section>
     <section class="card">
       <h2>Ausgaben</h2>
-      ${s.expenses.length ? `<ul class="list">${s.expenses.map((e) => `<li><span class="main">${esc(e.description)}<br><span class="muted">${esc(catNames[e.category_id])} · ${esc(names[e.payer_id] || "?")} · ${esc(e.incurred_on)}</span></span><span class="amt">${eur(e.amount_cents)}</span><button class="btn danger icon" data-del-exp="${e.id}" aria-label="Ausgabe ${esc(e.description)} löschen" title="Löschen">${icon("trash")}</button></li>`).join("")}</ul>` : '<p class="muted">Noch keine Ausgaben.</p>'}
+      ${s.expenses.length || s.rides.some((r) => r.amount_cents) ? `<ul class="list">${s.expenses.map((e) => expenseRow(e, s, names, catNames)).join("")}${s.rides.filter((r) => r.amount_cents).map((r) => rideCost(r, names)).join("")}</ul>` : '<p class="muted">Noch keine Ausgaben.</p>'}
     </section>
     <section class="card" style="grid-column:1/-1">
       <div class="card-head">
@@ -487,16 +504,64 @@ async function kosten(view) {
   </div>`;
   $("#expForm").onsubmit = async (ev) => {
     ev.preventDefault();
-    await quiet(act("POST", "/costs/expenses", formData(ev.target)));
+    const body = formData(ev.target);
+    if (body.category_id === "new") {
+      const r = await quiet(act("POST", "/costs/categories", { name: TRAVEL }));
+      const cat = r && (await api("GET", "/costs")).categories.find((c) => c.name === TRAVEL);
+      if (!cat) return kosten(view);
+      await quiet(act("PUT", `/costs/categories/${cat.id}`, { participant_ids: people.map((p) => p.id) }));
+      body.category_id = cat.id;
+    }
+    await quiet(act("POST", "/costs/expenses", body));
     kosten(view);
   };
+  if ($("#rideForm"))
+    $("#rideForm").onsubmit = (ev) => {
+      ev.preventDefault();
+      const { ride, ...change } = formData(ev.target);
+      saveRide(ride, change);
+    };
+  view.querySelectorAll("[data-exp-edit]").forEach((b) => (b.onclick = () => {
+    editingExpense = Number(b.dataset.expEdit) || null;
+    kosten(view);
+  }));
+  view.querySelectorAll("[data-exp-form]").forEach((f) => (f.onsubmit = async (ev) => {
+    ev.preventDefault();
+    if (await quiet(act("PUT", "/costs/expenses/" + f.dataset.expForm, formData(f)))) editingExpense = null;
+    kosten(view);
+  }));
+  view.querySelectorAll("[data-ren-cat]").forEach((b) => (b.onclick = async () => {
+    const cat = s.categories.find((c) => c.id === Number(b.dataset.renCat));
+    const name = prompt("Neuer Name der Kategorie", cat.name);
+    if (!name || !name.trim()) return;
+    await quiet(act("PUT", `/costs/categories/${cat.id}`, { name }));
+    kosten(view);
+  }));
   view.querySelectorAll("[data-del-exp]").forEach(
     (b) =>
       (b.onclick = async () => {
+        if (!ask("Ausgabe löschen?")) return;
         await quiet(act("DELETE", "/costs/expenses/" + b.dataset.delExp));
         kosten(view);
       }),
   );
+  const saveRide = async (id, change) => {
+    const r = s.rides.find((x) => x.id === Number(id));
+    const body = { ...r, amount: r.amount_cents / 100, ...change };
+    if (await quiet(act("PUT", "/rides/" + r.id, body))) editingRide = null;
+    kosten(view);
+  };
+  view.querySelectorAll("[data-ride-edit]").forEach((b) => (b.onclick = () => {
+    editingRide = Number(b.dataset.rideEdit) || null;
+    kosten(view);
+  }));
+  view.querySelectorAll("[data-ride-form]").forEach((f) => (f.onsubmit = (ev) => {
+    ev.preventDefault();
+    saveRide(f.dataset.rideForm, formData(f));
+  }));
+  view.querySelectorAll("[data-ride-clear]").forEach((b) => (b.onclick = () => {
+    if (ask("Kosten dieser Fahrt entfernen? Die Fahrt bleibt bestehen.")) saveRide(b.dataset.rideClear, { amount: 0 });
+  }));
   view.querySelectorAll("[data-cat-pill]").forEach(
     (b) =>
       (b.onclick = async () => {
@@ -553,12 +618,45 @@ async function kosten(view) {
     };
   }
 }
+const TRAVEL = "Fahrtkosten";
+const SPLITS = [["riders", "Insassen inkl. Fahrer"], ["all", "alle Teilnehmer"]];
+const rideTitle = (r, names) =>
+  [`${r.direction === "hin" ? "Hinfahrt" : "Rückfahrt"} mit ${names[r.driver_id] || "?"}`, r.origin, r.time].filter(Boolean).join(", ");
+const euroInput = (cents) => (cents / 100).toFixed(2).replace(".", ",");
+let editingExpense = null;
+function expenseRow(e, s, names, catNames) {
+  if (e.id !== editingExpense)
+    return `<li><span class="main">${esc(e.description)}<br><span class="muted">${esc(catNames[e.category_id])} · ${esc(names[e.payer_id] || "?")} · ${esc(e.incurred_on)}</span></span><span class="amt">${eur(e.amount_cents)}</span>${ibtn("edit", "Bearbeiten", { cls: "ghost", attrs: `data-exp-edit="${e.id}"` })}<button class="btn danger icon" data-del-exp="${e.id}" aria-label="Ausgabe ${esc(e.description)} löschen" title="Löschen">${icon("trash")}</button></li>`;
+  return `<li><form class="row" data-exp-form="${e.id}" style="flex:1">
+    ${field("Beschreibung", "description", e.description, 'maxlength="200" required')}
+    ${field("Betrag (€)", "amount", euroInput(e.amount_cents), 'inputmode="decimal" required')}
+    ${choice("Kategorie", "category_id", e.category_id, s.categories.map((c) => [c.id, esc(c.name)]))}
+    <label>Bezahlt von <select name="payer_id" required>${participantOptions(s.persons, e.payer_id, "–")}</select></label>
+    ${field("Datum", "incurred_on", e.incurred_on, 'type="date"')}
+    ${ibtn("close", "Abbrechen", { cls: "ghost", attrs: 'data-exp-edit=""' })}
+    ${ibtn("save", "Speichern", { type: "submit" })}
+  </form></li>`;
+}
+let editingRide = null;
+function rideCost(r, names) {
+  const title = rideTitle(r, names);
+  if (r.id !== editingRide)
+    return `<li><span class="main">${esc(title)}<br><span class="muted">Fahrtkosten, ${r.split === "all" ? "auf alle umgelegt" : "auf die Insassen verteilt"}</span></span><span class="amt">${eur(r.amount_cents)}</span>${ibtn("edit", "Bearbeiten", { cls: "ghost", attrs: `data-ride-edit="${r.id}"` })}</li>`;
+  return `<li><form class="row" data-ride-form="${r.id}" style="flex:1">
+    <label>Betrag (€) <input name="amount" inputmode="decimal" required value="${euroInput(r.amount_cents)}"></label>
+    ${choice("Verteilen auf", "split", r.split, [["riders", "Insassen inkl. Fahrer"], ["all", "alle Teilnehmer"]])}
+    ${ibtn("trash", "Kosten entfernen", { cls: "danger", attrs: `data-ride-clear="${r.id}"` })}
+    ${ibtn("close", "Abbrechen", { cls: "ghost", attrs: 'data-ride-edit=""' })}
+    ${ibtn("save", "Speichern", { type: "submit" })}
+  </form></li>`;
+}
 function catBox(c, people) {
   return `
   <div class="cat">
     <div class="cat-head">
       <strong class="cat-name">${esc(c.name)}</strong>
       <select class="cat-mode" data-mode="${c.id}" aria-label="Verteilung für ${esc(c.name)}">${MODES.map(([k, v]) => `<option value="${k}" ${k === c.presence_mode ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>
+      ${ibtn("edit", "Umbenennen", { cls: "ghost", attrs: `data-ren-cat="${c.id}"` })}
       <button type="button" class="btn danger icon" data-del-cat="${c.id}" aria-label="Kategorie ${esc(c.name)} löschen" title="Löschen">${icon("trash")}</button>
     </div>
     <div class="pills">${people.map((p) => `<button type="button" class="pill" aria-pressed="${c.participant_ids.includes(p.id)}" data-cat-pill="${c.id}" data-pid="${p.id}">${esc(p.name)}</button>`).join("")}</div>
@@ -1330,13 +1428,6 @@ function partRow(p) {
       ${ibtn("save", "Speichern", { type: "submit" })}
     </form></li>`;
 }
-function refreshPresenceCounts(view) {
-  view.querySelectorAll("tfoot td[data-day]").forEach((td) => {
-    td.textContent = view.querySelectorAll(
-      `[data-pres-day="${td.dataset.day}"][aria-pressed="true"]:not([data-zero])`,
-    ).length;
-  });
-}
 async function anwesenheit(view) {
   const [people, presence] = await Promise.all([
     api("GET", "/participants"),
@@ -1344,10 +1435,23 @@ async function anwesenheit(view) {
   ]);
   const days = daysOf(EVENT);
   const here = new Set(presence.map((r) => `${r.participant_id}|${r.day}`));
+  const times = new Map(presence.map((r) => [`${r.participant_id}|${r.day}`, [r.time_from, r.time_to]]));
+  const firstLast = (pid) => {
+    const own = days.filter((d) => here.has(`${pid}|${d}`));
+    return [own[0], own[own.length - 1]];
+  };
+  const timeChips = (p, d) => {
+    const [first, last] = firstLast(p.id);
+    const t = times.get(`${p.id}|${d}`) || [];
+    return [[d === first, 0, "an", "Ankunft"], [d === last, 1, "ab", "Abreise"]]
+      .filter(([show]) => show)
+      .map(([, i, short, long]) => `<button type="button" class="time-chip" data-time="${i}" data-pid="${p.id}" data-day="${d}" aria-label="${long} ${esc(p.name)} am ${dayLabel(d)}">${short} ${esc(t[i] || "–:–")}</button>`)
+      .join("");
+  };
   const peopleCard = `
   <section class="card">
     <h2>Teilnehmer (Personen &amp; Familien)</h2>
-    <p class="muted">Diese Liste wird überall verwendet: Kosten, Essen, Wünsche und Anwesenheit. Eine Familie kann als ein Teilnehmer geführt werden. Der Faktor zählt bei Kosten und Mengen (z. B. Kind 0,5, Familie 2,5).</p>
+    <p class="muted">Diese Liste wird überall verwendet: Kosten, Essen, Wünsche und Anwesenheit. Eine Familie kann als ein Teilnehmer geführt werden. Faktor/Personen zählt bei Kosten und Mengen (z. B. Kind 0,5, Familie 2,5). Für Betten und Autoplätze wird aufgerundet.</p>
     <form class="row nowrap" id="partForm">
       <label class="grow2">Name <input name="name" maxlength="80" required placeholder="z. B. Anna oder Familie Müller"></label>
       <label class="grow2">Gruppe (optional) <input name="group_name" maxlength="80" placeholder="z. B. Anna &amp; Ben"></label>
@@ -1359,7 +1463,7 @@ async function anwesenheit(view) {
   const calendar = `
   <section class="card calendar-wrap" aria-label="Anwesenheit als Kalender">
     <h2 class="cal-title">Anwesenheit</h2>
-    <p class="muted" style="padding:0 14px">Ein Tippen auf ein Feld schaltet die Anwesenheit dieses Tages um.</p>
+    <p class="muted" style="padding:0 14px">Ein Tippen auf ein Feld schaltet die Anwesenheit um. „an“ und „ab“ tragen die Uhrzeit für Ankunft und Abreise ein.</p>
     <div class="cal-scroll"><table class="cal">
       <thead><tr><th scope="col">Teilnehmer</th>${days.map((d) => `<th scope="col">${dayLabel(d)}</th>`).join("")}</tr></thead>
       <tbody>${
@@ -1370,7 +1474,7 @@ async function anwesenheit(view) {
                 .map((d) => {
                   const on = here.has(`${p.id}|${d}`);
                   return `<td><button type="button" class="dot ${on ? "on" : ""}" aria-pressed="${on}" data-pres-pid="${p.id}" ${p.factor ? "" : "data-zero"} data-pres-day="${d}"
-          aria-label="${esc(p.name)} am ${dayLabel(d)}: ${on ? "anwesend" : "abwesend"}">${on ? "✓" : ""}</button></td>`;
+          aria-label="${esc(p.name)} am ${dayLabel(d)}: ${on ? "anwesend" : "abwesend"}">${on ? "✓" : ""}</button>${timeChips(p, d)}</td>`;
                 })
                 .join("")}</tr>`,
           )
@@ -1380,6 +1484,28 @@ async function anwesenheit(view) {
     </table></div>
   </section>`;
   view.innerHTML = peopleCard + (days.length ? calendar : noDatesCard());
+
+  view.querySelectorAll("[data-time]").forEach((b) => (b.onclick = () => {
+    const { pid, day } = b.dataset;
+    const i = Number(b.dataset.time);
+    const value = [...(times.get(`${pid}|${day}`) || ["", ""])];
+    const dlg = document.createElement("dialog");
+    dlg.innerHTML = `<form method="dialog" class="row">
+      <label>${i ? "Abreise" : "Ankunft"}, ${dayLabel(day)} <input type="time" name="t" value="${esc(value[i] || "")}"></label>
+      <button class="btn" value="save">Speichern</button>
+      <button class="btn ghost" value="" formnovalidate>Abbrechen</button>
+    </form>`;
+    document.body.append(dlg);
+    dlg.onclose = async () => {
+      const ok = dlg.returnValue === "save";
+      value[i] = dlg.querySelector("input").value;
+      dlg.remove();
+      if (!ok) return;
+      await quiet(act("PUT", "/presence", { participant_id: pid, day, present: true, time_from: value[0], time_to: value[1] }));
+      anwesenheit(view);
+    };
+    dlg.showModal();
+  }));
 
   $("#partForm").onsubmit = async (ev) => {
     ev.preventDefault();
@@ -1431,10 +1557,7 @@ async function anwesenheit(view) {
             day: b.dataset.presDay,
             present: on,
           });
-          b.setAttribute("aria-pressed", String(on));
-          b.classList.toggle("on", on);
-          b.textContent = on ? "✓" : "";
-          refreshPresenceCounts(view);
+          await anwesenheit(view);
         } catch (e) {
           toast(e.message);
         } finally {
@@ -1442,6 +1565,133 @@ async function anwesenheit(view) {
         }
       }),
   );
+}
+
+// ---------- Zimmer und Fahrten ----------
+const places = (p) => Math.ceil(p.factor - 1e-9);
+const field = (label, name, value, attrs = "") =>
+  `<label>${label} <input name="${name}" value="${esc(value)}" ${attrs}></label>`;
+const choice = (label, name, value, options) =>
+  `<label>${label} <select name="${name}">${options.map(([k, v]) => `<option value="${k}" ${k === value ? "selected" : ""}>${v}</option>`).join("")}</select></label>`;
+
+let editingPlan = null; // Eintrag im Bearbeiten-Modus
+let pickingPlan = null; // Eintrag mit offener Personenauswahl
+
+// Gemeinsame Ansicht: Einträge mit Stammdaten, Zuordnungen und freien Plätzen
+async function planView(view, cfg) {
+  const [people, items] = await Promise.all([api("GET", "/participants"), api("GET", cfg.path)]);
+  const person = (id) => people.find((p) => p.id === id);
+  const assigned = (p, list) =>
+    list.flatMap((i) => i.members).reduce((n, m) => n + (m.participant_id === p.id ? m.persons : 0), 0);
+  // Noch nicht verplante Personen (Fahrer zählen als verplant)
+  const rest = (p, item) => {
+    const list = cfg.peers(items, item);
+    const driving = list.some((i) => i.driver_id === p.id) ? 1 : 0;
+    return Math.max(places(p) - assigned(p, list) - driving, 0);
+  };
+  const form = (item, extra = "") =>
+    `<form class="row" data-item="${item.id || ""}">${cfg.fields(item, people)}${extra}${ibtn("save", "Speichern", { type: "submit" })}</form>`;
+  const card = (item) => {
+    const key = `${cfg.path}:${item.id}`;
+    const seated = item.members.flatMap((m) => Array(m.persons).fill(person(m.participant_id)));
+    const free = cfg.capacity(item) - seated.length;
+    const open = people.filter((p) => p.id !== item.driver_id && rest(p, item));
+    const editor = ibtn("trash", `${cfg.name} löschen`, { cls: "danger", attrs: `data-delete="${item.id}"` }) +
+      ibtn("close", "Abbrechen", { cls: "ghost", attrs: 'data-edit=""' });
+    return `<section class="card">
+      <div class="card-head"><h2>${esc(cfg.title(item, person))}</h2>${ibtn("edit", "Bearbeiten", { cls: "ghost", attrs: `data-edit="${key}"` })}</div>
+      ${editingPlan === key ? form(item, editor) : ""}
+      <p class="${free < 0 ? "error" : "muted"}">${free < 0 ? `Überbelegt um ${-free}` : `${free} von ${cfg.capacity(item)} Plätzen frei`}</p>
+      <div class="slots">${seated.map((p) => `<button type="button" class="pill" aria-pressed="true" data-remove="${item.id}" data-pid="${p.id}" title="Einen Platz freigeben" aria-label="${esc(p.name)}: einen Platz freigeben">${esc(p.name)} ×</button>`).join("")}${
+        `<button type="button" class="pill free" data-pick-slot="${key}" aria-label="Platz belegen">+</button>`.repeat(Math.max(free, 0))}</div>
+      ${pickingPlan === key && free > 0 ? `<div class="slots picker"><span class="muted">Wer bekommt den Platz?</span>${
+        open.map((p) => `<button type="button" class="pill" data-add="${item.id}" data-pid="${p.id}">${esc(p.name)} (${rest(p, item)} offen)</button>`).join("") || '<span class="muted">Alle sind verplant.</span>'
+      }${ibtn("close", "Auswahl schließen", { cls: "ghost", attrs: 'data-pick-slot=""' })}</div>` : ""}
+    </section>`;
+  };
+  view.innerHTML = `<div class="plan">
+    <section class="card"><h2>${cfg.add}</h2>${form(cfg.empty)}${cfg.summary(people, items, assigned)}</section>
+    ${items.map(card).join("")}</div>`;
+
+  const send = async (method, path, body) => {
+    const ok = await quiet(act(method, path, body));
+    if (ok && !path.endsWith("/members")) editingPlan = null;
+    planView(view, cfg);
+  };
+  view.querySelectorAll("[data-item]").forEach((f) => (f.onsubmit = (ev) => {
+    ev.preventDefault();
+    const id = f.dataset.item;
+    send(id ? "PUT" : "POST", cfg.path + (id ? "/" + id : ""), formData(f));
+  }));
+  view.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => {
+    editingPlan = editingPlan === b.dataset.edit ? null : b.dataset.edit || null;
+    planView(view, cfg);
+  }));
+  view.querySelectorAll("[data-pick-slot]").forEach((b) => (b.onclick = () => {
+    pickingPlan = b.dataset.pickSlot || null;
+    planView(view, cfg);
+  }));
+  // Jeder Tipp belegt bzw. räumt genau einen Platz
+  const step = (id, pid, delta) => {
+    const item = items.find((i) => i.id === Number(id));
+    const member = item.members.find((m) => m.participant_id === Number(pid));
+    send("PUT", `${cfg.path}/${item.id}/members`, { participant_id: pid, persons: (member ? member.persons : 0) + delta });
+  };
+  view.querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => {
+    b.disabled = true;
+    step(b.dataset.add, b.dataset.pid, 1);
+  }));
+  view.querySelectorAll("[data-remove]").forEach((b) => (b.onclick = () => {
+    b.disabled = true;
+    step(b.dataset.remove, b.dataset.pid, -1);
+  }));
+  view.querySelectorAll("[data-delete]").forEach((b) => (b.onclick = () => {
+    if (ask(`${cfg.name} löschen?`)) send("DELETE", `${cfg.path}/${b.dataset.delete}`);
+  }));
+}
+
+const openList = (label, people, count) => {
+  const open = people.map((p) => [p.name, count(p)]).filter(([, n]) => n > 0);
+  return `<p class="muted">${label}: ${open.map(([name, n]) => `${esc(name)} (${n})`).join(", ") || "niemand"}</p>`;
+};
+
+function zimmer(view) {
+  return planView(view, {
+    path: "/rooms",
+    name: "Zimmer",
+    add: "Neues Zimmer",
+    empty: { name: "", beds: 2 },
+    fields: (r) => field("Name", "name", r.name, 'maxlength="80" required') + field("Betten", "beds", r.beds, 'type="number" min="1" max="99" required'),
+    title: (r) => r.name,
+    capacity: (r) => r.beds,
+    peers: (items) => items,
+    summary: (people, items, assigned) => openList("Ohne Bett", people, (p) => places(p) - assigned(p, items)),
+  });
+}
+
+function fahrten(view) {
+  const way = (d) => (d === "hin" ? "Hinfahrt" : "Rückfahrt");
+  return planView(view, {
+    path: "/rides",
+    name: "Fahrt",
+    add: "Neue Fahrt",
+    empty: { driver_id: null, direction: "hin", origin: "", time: "", seats: 3 },
+    fields: (r, people) =>
+      `<label>Fahrer <select name="driver_id" required>${participantOptions(people, r.driver_id, "–")}</select></label>` +
+      choice("Richtung", "direction", r.direction, [["hin", "Hin"], ["rueck", "Rück"]]) +
+      field("Abfahrtsort", "origin", r.origin, 'maxlength="120"') +
+      field("Zeit", "time", r.time, 'maxlength="40" placeholder="z. B. Di 14:00"') +
+      field("Freie Plätze für Mitfahrer", "seats", r.seats, 'type="number" min="0" max="60" required'),
+    title: (r, person) => [`${way(r.direction)} mit ${person(r.driver_id).name}`, r.origin, r.time].filter(Boolean).join(", "),
+    capacity: (r) => r.seats,
+    peers: (items, item) => items.filter((i) => i.direction === item.direction),
+    summary: (people, items, assigned) =>
+      ["hin", "rueck"].map((d) => {
+        const list = items.filter((i) => i.direction === d);
+        return openList(`Ohne Platz (${way(d)})`, people, (p) =>
+          list.some((i) => i.driver_id === p.id) ? 0 : places(p) - assigned(p, list));
+      }).join(""),
+  });
 }
 
 // ---------- Einstellungen ----------
@@ -1731,7 +1981,7 @@ const factorText = (v) => {
 };
 // Das versteckte Textfeld trägt den Wert (defaultValue bleibt für "ungespeichert" erhalten)
 const factorField = (v) =>
-  `<div class="mini factor-field"><span class="lbl">Faktor</span><input type="text" name="factor" value="${v}" hidden><button type="button" class="btn ghost" data-factor aria-haspopup="dialog" aria-label="Faktor ${fmtNum(Number(v))} ändern">${fmtNum(Number(v))}</button></div>`;
+  `<div class="mini factor-field"><span class="lbl">Faktor/Personen</span><input type="text" name="factor" value="${v}" hidden><button type="button" class="btn ghost" data-factor aria-haspopup="dialog" aria-label="Faktor/Personen ${fmtNum(Number(v))} ändern">${fmtNum(Number(v))}</button></div>`;
 
 document.addEventListener("click", (ev) => {
   const chip = ev.target.closest("[data-factor]");
@@ -1740,15 +1990,15 @@ document.addEventListener("click", (ev) => {
   const dlg = document.createElement("dialog");
   dlg.className = "share-dialog factor-dialog";
   const before = input.value;
-  dlg.innerHTML = `<h2>Faktor</h2>
-    <p class="muted">Der Faktor gewichtet Kosten und Essensmengen (1 = ein Erwachsener). Mit 0 wird jemand nur aufgezählt.</p>
-    <div class="stepper"><button type="button" class="btn ghost" data-step="-0.25" aria-label="Faktor verringern">−</button><output aria-live="polite"></output><button type="button" class="btn ghost" data-step="0.25" aria-label="Faktor erhöhen">+</button></div>
+  dlg.innerHTML = `<h2>Faktor/Personen</h2>
+    <p class="muted">Gewichtet Kosten und Essensmengen (1 = ein Erwachsener), aufgerundet ergibt es die Betten und Autoplätze. Mit 0 wird jemand nur aufgezählt.</p>
+    <div class="stepper"><button type="button" class="btn ghost" data-step="-0.25" aria-label="Faktor/Personen verringern">−</button><output aria-live="polite"></output><button type="button" class="btn ghost" data-step="0.25" aria-label="Faktor/Personen erhöhen">+</button></div>
     <div class="presets">${FACTOR_GROUPS.map(([title, values]) => `<span class="muted">${title}</span><span class="preset-row">${values.map((f) => `<button type="button" class="btn ghost" data-set="${f}">${fmtNum(f)}</button>`).join("")}</span>`).join("")}</div>
     <div class="row end"><button type="button" class="btn ghost" data-cancel>Abbrechen</button><button type="button" class="btn" data-ok>Fertig</button></div>`;
   const set = (v) => {
     input.value = Math.min(9, Math.max(0, v));
     chip.textContent = fmtNum(Number(input.value));
-    chip.setAttribute("aria-label", `Faktor ${chip.textContent} ändern`);
+    chip.setAttribute("aria-label", `Faktor/Personen ${chip.textContent} ändern`);
     dlg.querySelector("output").textContent = fmtNum(Number(input.value));
     dlg
       .querySelectorAll("[data-set]")

@@ -13,7 +13,7 @@ from app.costs import participants_json
 from app.recipes import recipes_list
 
 FORMAT = "der-plan-export"
-VERSION = 6
+VERSION = 7
 MAX_ITEMS = 5000
 MEAL_SLOTS = ("morgens", "mittags", "abends", "kuchen")
 PRESENCE_MODES = ("none", "presence_days")
@@ -25,6 +25,11 @@ class TransferError(Exception):
 
 
 # ---------- Export ----------
+def _members(conn, table, key, item, pname):
+    return [{"participant": pname.get(r["participant_id"]), "persons": r["persons"]}
+            for r in conn.execute(f"SELECT participant_id, persons FROM {table} WHERE {key} = ?", (item,))]
+
+
 def export_event(conn, eid):
     ev = conn.execute("SELECT name, date_from, date_to FROM events WHERE id = ?", (eid,)).fetchone()
     parts = conn.execute("SELECT id, name, group_name, factor FROM participants WHERE event_id = ? ORDER BY id", (eid,)).fetchall()
@@ -93,8 +98,15 @@ def export_event(conn, eid):
             "done": bool(w["done"]),
         } for w in conn.execute("SELECT list_id, kind, text, participant_id, group_name, done FROM wishes "
                                 "WHERE event_id = ? ORDER BY id", (eid,))],
-        "presence": [{"participant": pname.get(r["participant_id"]), "day": r["day"]} for r in conn.execute(
-            "SELECT participant_id, day FROM presence WHERE event_id = ? ORDER BY day, participant_id", (eid,))],
+        "presence": [{"participant": pname.get(r["participant_id"]), "day": r["day"], "from": r["time_from"], "to": r["time_to"]}
+                     for r in conn.execute(
+            "SELECT participant_id, day, time_from, time_to FROM presence WHERE event_id = ? ORDER BY day, participant_id", (eid,))],
+        "rooms": [{"name": r["name"], "beds": r["beds"], "members": _members(conn, "room_members", "room_id", r["id"], pname)}
+                  for r in conn.execute("SELECT * FROM rooms WHERE event_id = ? ORDER BY id", (eid,))],
+        "rides": [{"driver": pname.get(r["driver_id"]), "direction": r["direction"], "origin": r["origin"],
+                   "time": r["time"], "seats": r["seats"], "amount_cents": r["amount_cents"], "split": r["split"],
+                   "members": _members(conn, "ride_members", "ride_id", r["id"], pname)}
+                  for r in conn.execute("SELECT * FROM rides WHERE event_id = ? ORDER BY id", (eid,))],
     }
 
 
@@ -186,7 +198,7 @@ def import_event(conn, data, target=None):
         raise TransferError("Die Datei hat ein unerwartetes Format.")
 
 
-WIPE_ORDER = ("presence", "wishes", "wish_lists", "shopping_items", "meals", "recipes", "shopping_checks", "expenses", "cost_categories", "participants")
+WIPE_ORDER = ("room_members", "rooms", "ride_members", "rides", "presence", "wishes", "wish_lists", "shopping_items", "meals", "recipes", "shopping_checks", "expenses", "cost_categories", "participants")
 
 
 def _import(conn, data, target=None):
@@ -334,6 +346,36 @@ def _import(conn, data, target=None):
             raise TransferError("Ein Anwesenheitseintrag ist unvollständig")
         in_range(day, "Anwesenheit am Tag")
         conn.execute("INSERT OR IGNORE INTO presence (event_id, participant_id, day) VALUES (?, ?, ?)", (eid, p, day))
+        conn.execute("UPDATE presence SET time_from = ?, time_to = ? WHERE participant_id = ? AND day = ?",
+                     (_opt(r.get("from"), 5), _opt(r.get("to"), 5), p, day))
+
+    def members(item, table, key, new_id):
+        for m in _items(item, "members"):
+            m = _entry(m, "members")
+            who = ref(m.get("participant"), pid, "Teilnehmer")
+            if who is None:
+                raise TransferError("Eine Zuordnung ist unvollständig")
+            conn.execute(f"INSERT OR IGNORE INTO {table} (event_id, {key}, participant_id, persons) VALUES (?, ?, ?, ?)",
+                         (eid, new_id, who, int(_num(m.get("persons"), "Personen", 1, 100))))
+
+    for r in _items(data, "rooms"):
+        r = _entry(r, "rooms")
+        new = conn.execute("INSERT INTO rooms (event_id, name, beds) VALUES (?, ?, ?)",
+                           (eid, _text(r.get("name"), 80, "Zimmer"), int(_num(r.get("beds"), "Betten", 1, 99)))).lastrowid
+        members(r, "room_members", "room_id", new)
+
+    for r in _items(data, "rides"):
+        r = _entry(r, "rides")
+        driver = ref(r.get("driver"), pid, "Teilnehmer")
+        if driver is None or r.get("direction") not in ("hin", "rueck") or r.get("split") not in ("riders", "all"):
+            raise TransferError("Eine Fahrt ist unvollständig")
+        new = conn.execute(
+            "INSERT INTO rides (event_id, driver_id, direction, origin, time, seats, amount_cents, split) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (eid, driver, r["direction"], _opt(r.get("origin"), 120), _opt(r.get("time"), 40),
+             int(_num(r.get("seats"), "Plätze", 0, 60)), int(_num(r.get("amount_cents", 0), "Betrag", 0, 10**9)),
+             r["split"])).lastrowid
+        members(r, "ride_members", "ride_id", new)
 
     conn.commit()
     return eid

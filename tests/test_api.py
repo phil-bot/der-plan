@@ -244,7 +244,7 @@ def test_export_import_roundtrip_and_replace():
     original = ok("GET", "/export", W)
     text = json.dumps(original)
     assert "?t=" not in text and "@" not in text and "token" not in text.lower()
-    assert original["format"] == "der-plan-export" and original["version"] == 6
+    assert original["format"] == "der-plan-export" and original["version"] == 7
 
     # Neue Veranstaltung aus Datei: nur mit Geheimwort und Mail
     SENT.clear()
@@ -458,6 +458,27 @@ def test_group_is_bringer_and_cook():
     assert any(x["text"] == "Gruppenspiel Export" and x["group_name"] == "Anna & Ben"
                for x in ok("GET", "/wishes", W))
     ok("DELETE", f"/meals/{meal['id']}", W)
+
+def test_rooms_and_rides():
+    def new(name, factor):
+        return next(p["id"] for p in ok("POST", "/participants", W, {"name": name, "factor": factor}) if p["name"] == name)
+
+    driver, family = new("Fahrerin P2", 1), new("Familie P2", 2.5)
+    room = ok("POST", "/rooms", W, {"name": "Zimmer P2", "beds": 3})[-1]["id"]
+    ok("PUT", f"/rooms/{room}/members", W, {"participant_id": family, "persons": 3})
+    ride = ok("POST", "/rides", W, {"driver_id": driver, "direction": "hin", "seats": 3, "amount": "35,00"})[-1]["id"]
+    ok("PUT", f"/rides/{ride}/members", W, {"participant_id": family, "persons": 3})
+    state = ok("GET", "/costs", W)
+    bal = {b["name"]: b["balance_cents"] for b in state["balances"]}
+    assert state["rides"][0]["amount_cents"] == 3500 and bal["Familie P2"] <= -2500
+    ok("PUT", "/presence", W, {"participant_id": driver, "day": "2026-12-30", "present": True,
+                               "time_from": "14:00", "time_to": ""})
+    snapshot = ok("GET", "/export", W)
+    ok("POST", "/event/import", W, {"data": snapshot})
+    assert ok("GET", "/export", W)["rides"] == snapshot["rides"]
+    assert ok("GET", "/export", W)["rooms"] == snapshot["rooms"]
+    assert any(r["time_from"] == "14:00" for r in ok("GET", "/presence", W))
+
 
 if __name__ == "__main__":
     for name, fn in list(globals().items()):

@@ -1,0 +1,1968 @@
+{
+  "categories": {
+    "obst_gemuese": {
+      "name": "Obst & Gemüse",
+      "sortOrder": 1
+    },
+    "backwaren": {
+      "name": "Backwaren & Brot",
+      "sortOrder": 2
+    },
+    "molkerei_kuehlung": {
+      "name": "Kühlregal: Milchprodukte & Eier",
+      "sortOrder": 3
+    },
+    "fleisch_fisch": {
+      "name": "Fleisch, Fisch & Vegane Alternativen",
+      "sortOrder": 4
+    },
+    "trockensortiment": {
+      "name": "Nudeln, Reis & Getreide",
+      "sortOrder": 5
+    },
+    "konserven": {
+      "name": "Konserven, Gläser & Feinkost",
+      "sortOrder": 6
+    },
+    "backen_gewuerze": {
+      "name": "Backzutaten, Gewürze & Öle",
+      "sortOrder": 7
+    },
+    "fruehstueck_aufstriche": {
+      "name": "Frühstück & Aufstriche",
+      "sortOrder": 8
+    },
+    "snacks_suesses": {
+      "name": "Snacks, Nüsse & Süßwaren",
+      "sortOrder": 9
+    },
+    "getraenke": {
+      "name": "Getränke",
+      "sortOrder": 10
+    },
+    "tiefkuehl": {
+      "name": "Tiefkühlkost",
+      "sortOrder": 11
+    },
+    "haushalt": {
+      "name": "Haushalt & Sonstiges",
+      "sortOrder": 12
+    },
+    "sonstiges": {
+      "name": "Sonstiges",
+      "sortOrder": 99
+    }
+  },
+  "unitConversions": {
+    "kg": {
+      "to": "g",
+      "factor": 1000
+    },
+    "l": {
+      "to": "ml",
+      "factor": 1000
+    },
+    "el": {
+      "to": "ml",
+      "factor": 15
+    },
+    "tl": {
+      "to": "ml",
+      "factor": 5
+    },
+    "prise": {
+      "to": "g",
+      "factor": 1
+    },
+    "messerspitze": {
+      "to": "g",
+      "factor": 0.5
+    },
+    "tasse": {
+      "to": "ml",
+      "factor": 250
+    },
+    "becher": {
+      "to": "g",
+      "factor": 200
+    },
+    "dose": {
+      "to": "g",
+      "factor": 400
+    },
+    "glas": {
+      "to": "g",
+      "factor": 350
+    },
+    "packung": {
+      "to": "g",
+      "factor": 250
+    },
+    "päckchen": {
+      "to": "g",
+      "factor": 15
+    },
+    "bund": {
+      "to": "g",
+      "factor": 30
+    },
+    "zehe": {
+      "to": "stk",
+      "factor": 0.1
+    },
+    "scheibe": {
+      "to": "g",
+      "factor": 25
+    }
+  },
+  "products": {
+    "apfel": {
+      "name": "Apfel",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 180
+    },
+    "birne": {
+      "name": "Birne",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 180
+    },
+    "banane": {
+      "name": "Banane",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 130
+    },
+    "zitrone": {
+      "name": "Zitrone",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 100
+    },
+    "limette": {
+      "name": "Limette",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 60
+    },
+    "orange": {
+      "name": "Orange",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 200
+    },
+    "beeren": {
+      "name": "Beeren",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.6
+    },
+    "erdbeeren": {
+      "name": "Erdbeeren",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.6,
+      "pieceWeight": 15
+    },
+    "blaubeeren": {
+      "name": "Blaubeeren",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.65,
+      "pieceWeight": 2
+    },
+    "himbeeren": {
+      "name": "Himbeeren",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.55,
+      "pieceWeight": 4
+    },
+    "trauben": {
+      "name": "Trauben",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.65,
+      "pieceWeight": 5
+    },
+    "mango": {
+      "name": "Mango",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 350
+    },
+    "ananas": {
+      "name": "Ananas",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 1200
+    },
+    "tomate": {
+      "name": "Tomate",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 110
+    },
+    "cherrytomaten": {
+      "name": "Cherrytomaten",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.65,
+      "pieceWeight": 15
+    },
+    "gurke": {
+      "name": "Gurke",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 400
+    },
+    "paprika": {
+      "name": "Paprika",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 160
+    },
+    "zucchini": {
+      "name": "Zucchini",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 200
+    },
+    "aubergine": {
+      "name": "Aubergine",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 300
+    },
+    "zwiebel": {
+      "name": "Zwiebel",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 80
+    },
+    "rote zwiebel": {
+      "name": "Rote Zwiebel",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 80
+    },
+    "schalotte": {
+      "name": "Schalotte",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 30
+    },
+    "frühlingszwiebel": {
+      "name": "Frühlingszwiebel",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 20
+    },
+    "knoblauch": {
+      "name": "Knoblauch",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 50
+    },
+    "kartoffel": {
+      "name": "Kartoffel",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.7,
+      "pieceWeight": 100
+    },
+    "süßkartoffel": {
+      "name": "Süßkartoffel",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 250
+    },
+    "karotte": {
+      "name": "Karotte",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.65,
+      "pieceWeight": 80
+    },
+    "möhre": {
+      "name": "Möhre",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.65,
+      "pieceWeight": 80
+    },
+    "sellerie": {
+      "name": "Sellerie",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.6,
+      "pieceWeight": 500
+    },
+    "staudensellerie": {
+      "name": "Staudensellerie",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 400
+    },
+    "lauch": {
+      "name": "Lauch / Porree",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 200
+    },
+    "brokkoli": {
+      "name": "Brokkoli",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 400
+    },
+    "blumenkohl": {
+      "name": "Blumenkohl",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 700
+    },
+    "spinat": {
+      "name": "Spinat",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.2
+    },
+    "rucola": {
+      "name": "Rucola",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.15
+    },
+    "salat": {
+      "name": "Salat",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 300
+    },
+    "eisbergsalat": {
+      "name": "Eisbergsalat",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 500
+    },
+    "champignons": {
+      "name": "Champignons",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.45,
+      "pieceWeight": 25
+    },
+    "pilze": {
+      "name": "Pilze",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.45,
+      "pieceWeight": 25
+    },
+    "ingwer": {
+      "name": "Ingwer",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.6,
+      "pieceWeight": 50
+    },
+    "chili": {
+      "name": "Chili",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 15
+    },
+    "avocado": {
+      "name": "Avocado",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 200
+    },
+    "kürbis": {
+      "name": "Kürbis",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.65,
+      "pieceWeight": 1200
+    },
+    "hokkaidokürbis": {
+      "name": "Hokkaidokürbis",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 1000
+    },
+    "spargel": {
+      "name": "Spargel",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.6,
+      "pieceWeight": 40
+    },
+    "kräuter": {
+      "name": "Kräuter",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.25
+    },
+    "basilikum": {
+      "name": "Basilikum",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.2
+    },
+    "petersilie": {
+      "name": "Petersilie",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.25
+    },
+    "koriander": {
+      "name": "Koriander",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.25
+    },
+    "schnittlauch": {
+      "name": "Schnittlauch",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.25
+    },
+    "minze": {
+      "name": "Minze",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.2
+    },
+    "brot": {
+      "name": "Brot",
+      "categoryId": "backwaren",
+      "unit": "g",
+      "density": 0.45,
+      "pieceWeight": 750
+    },
+    "vollkornbrot": {
+      "name": "Vollkornbrot",
+      "categoryId": "backwaren",
+      "unit": "g",
+      "density": 0.55,
+      "pieceWeight": 750
+    },
+    "brötchen": {
+      "name": "Brötchen",
+      "categoryId": "backwaren",
+      "unit": "stk",
+      "pieceWeight": 60
+    },
+    "toast": {
+      "name": "Toast",
+      "categoryId": "backwaren",
+      "unit": "stk",
+      "pieceWeight": 25
+    },
+    "toastbrot": {
+      "name": "Toastbrot",
+      "categoryId": "backwaren",
+      "unit": "stk",
+      "pieceWeight": 500
+    },
+    "baguette": {
+      "name": "Baguette",
+      "categoryId": "backwaren",
+      "unit": "stk",
+      "pieceWeight": 250
+    },
+    "ciabatta": {
+      "name": "Ciabatta",
+      "categoryId": "backwaren",
+      "unit": "stk",
+      "pieceWeight": 300
+    },
+    "tortilla": {
+      "name": "Tortilla",
+      "categoryId": "backwaren",
+      "unit": "stk",
+      "pieceWeight": 60
+    },
+    "wraps": {
+      "name": "Wraps",
+      "categoryId": "backwaren",
+      "unit": "stk",
+      "pieceWeight": 60
+    },
+    "pita": {
+      "name": "Pitabrot",
+      "categoryId": "backwaren",
+      "unit": "stk",
+      "pieceWeight": 80
+    },
+    "naan": {
+      "name": "Naan-Brot",
+      "categoryId": "backwaren",
+      "unit": "stk",
+      "pieceWeight": 120
+    },
+    "croissant": {
+      "name": "Croissant",
+      "categoryId": "backwaren",
+      "unit": "stk",
+      "pieceWeight": 55
+    },
+    "laugenstange": {
+      "name": "Laugenstange",
+      "categoryId": "backwaren",
+      "unit": "stk",
+      "pieceWeight": 85
+    },
+    "semmelbrösel": {
+      "name": "Semmelbrösel",
+      "categoryId": "backwaren",
+      "unit": "g",
+      "density": 0.55
+    },
+    "paniermehl": {
+      "name": "Paniermehl",
+      "categoryId": "backwaren",
+      "unit": "g",
+      "density": 0.55
+    },
+    "panko": {
+      "name": "Panko Paniermehl",
+      "categoryId": "backwaren",
+      "unit": "g",
+      "density": 0.4
+    },
+    "milch": {
+      "name": "Milch",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "ml"
+    },
+    "hafermilch": {
+      "name": "Hafermilch",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "ml"
+    },
+    "sojamilch": {
+      "name": "Sojamilch",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "ml"
+    },
+    "mandelmilch": {
+      "name": "Mandelmilch",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "ml"
+    },
+    "sahne": {
+      "name": "Sahne",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "ml"
+    },
+    "schlagsahne": {
+      "name": "Schlagsahne",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "ml"
+    },
+    "kochsahne": {
+      "name": "Kochsahne",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "ml"
+    },
+    "haferkochcreme": {
+      "name": "Haferkochcreme",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "ml"
+    },
+    "schmand": {
+      "name": "Schmand",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 1
+    },
+    "crème fraîche": {
+      "name": "Crème fraîche",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 1
+    },
+    "saure sahne": {
+      "name": "Saure Sahne",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 1
+    },
+    "quark": {
+      "name": "Quark",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 1.05
+    },
+    "joghurt": {
+      "name": "Joghurt",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 1.03
+    },
+    "griechischer joghurt": {
+      "name": "Griechischer Joghurt",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 1.05
+    },
+    "skyr": {
+      "name": "Skyr",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 1.05
+    },
+    "butter": {
+      "name": "Butter",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 0.91,
+      "pieceWeight": 250
+    },
+    "margarine": {
+      "name": "Margarine",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 0.91
+    },
+    "frischkäse": {
+      "name": "Frischkäse",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 1
+    },
+    "mascarpone": {
+      "name": "Mascarpone",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 1
+    },
+    "ricotta": {
+      "name": "Ricotta",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 1
+    },
+    "mozzarella": {
+      "name": "Mozzarella",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 1,
+      "pieceWeight": 125
+    },
+    "burrata": {
+      "name": "Burrata",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "stk",
+      "pieceWeight": 150
+    },
+    "feta": {
+      "name": "Feta",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 1,
+      "pieceWeight": 200
+    },
+    "hirtenkäse": {
+      "name": "Hirtenkäse",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 1,
+      "pieceWeight": 200
+    },
+    "parmesan": {
+      "name": "Parmesan",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 0.55
+    },
+    "gouda": {
+      "name": "Gouda",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 0.95
+    },
+    "emmentaler": {
+      "name": "Emmentaler",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 0.95
+    },
+    "cheddar": {
+      "name": "Cheddar",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 0.95
+    },
+    "camembert": {
+      "name": "Camembert",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 0.95,
+      "pieceWeight": 125
+    },
+    "reibekäse": {
+      "name": "Reibekäse",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 0.45
+    },
+    "veganer reibekäse": {
+      "name": "Veganer Reibekäse",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 0.45
+    },
+    "eier": {
+      "name": "Eier",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "stk",
+      "pieceWeight": 60
+    },
+    "hefe": {
+      "name": "Hefe (frisch)",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 1,
+      "pieceWeight": 42
+    },
+    "pizzateig": {
+      "name": "Pizzateig (Kühlregal)",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "stk"
+    },
+    "flammkuchenteig": {
+      "name": "Flammkuchenteig",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "stk"
+    },
+    "gnocchi": {
+      "name": "Gnocchi (Kühlregal)",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 0.7
+    },
+    "tortellini": {
+      "name": "Tortellini (Kühlregal)",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 0.65
+    },
+    "schupfnudeln": {
+      "name": "Schupfnudeln",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 0.7
+    },
+    "hähnchenbrust": {
+      "name": "Hähnchenbrust",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 1,
+      "pieceWeight": 180
+    },
+    "putenbrust": {
+      "name": "Putenbrust",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 1,
+      "pieceWeight": 180
+    },
+    "hackfleisch": {
+      "name": "Hackfleisch",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 0.95
+    },
+    "rinderhack": {
+      "name": "Rinderhack",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 0.95
+    },
+    "schweinefilet": {
+      "name": "Schweinefilet",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 1
+    },
+    "rindergulasch": {
+      "name": "Rindergulasch",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 1
+    },
+    "speck": {
+      "name": "Speck",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 0.9
+    },
+    "bacon": {
+      "name": "Bacon",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 0.85
+    },
+    "schinkenwürfel": {
+      "name": "Schinkenwürfel",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 0.9
+    },
+    "schinken": {
+      "name": "Schinken",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 0.95
+    },
+    "kochschinken": {
+      "name": "Kochschinken",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 0.95
+    },
+    "salami": {
+      "name": "Salami",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 0.95
+    },
+    "bratwurst": {
+      "name": "Bratwurst",
+      "categoryId": "fleisch_fisch",
+      "unit": "stk",
+      "pieceWeight": 100
+    },
+    "würstchen": {
+      "name": "Würstchen",
+      "categoryId": "fleisch_fisch",
+      "unit": "stk",
+      "pieceWeight": 60
+    },
+    "lachs": {
+      "name": "Lachs",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 1
+    },
+    "lachsfilet": {
+      "name": "Lachsfilet",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 1,
+      "pieceWeight": 150
+    },
+    "räucherlachs": {
+      "name": "Räucherlachs",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 1
+    },
+    "garnelen": {
+      "name": "Garnelen",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 0.9,
+      "pieceWeight": 15
+    },
+    "tofu": {
+      "name": "Tofu",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 1,
+      "pieceWeight": 200
+    },
+    "räuchertofu": {
+      "name": "Räuchertofu",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 1,
+      "pieceWeight": 200
+    },
+    "tempeh": {
+      "name": "Tempeh",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 0.95,
+      "pieceWeight": 200
+    },
+    "veganes hack": {
+      "name": "Veganes Hack",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 0.9
+    },
+    "falafel": {
+      "name": "Falafel",
+      "categoryId": "fleisch_fisch",
+      "unit": "g",
+      "density": 0.8,
+      "pieceWeight": 25
+    },
+    "spaghetti": {
+      "name": "Spaghetti",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.6
+    },
+    "penne": {
+      "name": "Penne",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.45
+    },
+    "fusilli": {
+      "name": "Fusilli",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.45
+    },
+    "tagliatelle": {
+      "name": "Tagliatelle",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.45
+    },
+    "nudeln": {
+      "name": "Nudeln",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.45
+    },
+    "pasta": {
+      "name": "Pasta",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.45
+    },
+    "lasagneplatten": {
+      "name": "Lasagneplatten",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.7
+    },
+    "reisnudeln": {
+      "name": "Reisnudeln",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.45
+    },
+    "glasnudeln": {
+      "name": "Glasnudeln",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.4
+    },
+    "mie-nudeln": {
+      "name": "Mie-Nudeln",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.45
+    },
+    "udon-nudeln": {
+      "name": "Udon-Nudeln",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.8
+    },
+    "reis": {
+      "name": "Reis",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.85
+    },
+    "basmatireis": {
+      "name": "Basmatireis",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.85
+    },
+    "jasminreis": {
+      "name": "Jasminreis",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.85
+    },
+    "risottoreis": {
+      "name": "Risottoreis",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.85
+    },
+    "milchreis": {
+      "name": "Milchreis",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.85
+    },
+    "sushi-reis": {
+      "name": "Sushi-Reis",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.85
+    },
+    "couscous": {
+      "name": "Couscous",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.75
+    },
+    "bulgur": {
+      "name": "Bulgur",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.75
+    },
+    "quinoa": {
+      "name": "Quinoa",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.8
+    },
+    "polenta": {
+      "name": "Polenta / Maisgrieß",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.7
+    },
+    "weichweizengrieß": {
+      "name": "Weichweizengrieß",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.7
+    },
+    "linsen": {
+      "name": "Linsen",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.8
+    },
+    "rote linsen": {
+      "name": "Rote Linsen",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.8
+    },
+    "belugalinsen": {
+      "name": "Belugalinsen",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.8
+    },
+    "haferflocken": {
+      "name": "Haferflocken",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.45
+    },
+    "müsli": {
+      "name": "Müsli",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.45
+    },
+    "chiasamen": {
+      "name": "Chiasamen",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.65
+    },
+    "leinsamen": {
+      "name": "Leinsamen",
+      "categoryId": "trockensortiment",
+      "unit": "g",
+      "density": 0.65
+    },
+    "passierte tomaten": {
+      "name": "Passierte Tomaten",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 1.05
+    },
+    "gehackte tomaten": {
+      "name": "Gehackte Tomaten",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 1.05
+    },
+    "tomatenmark": {
+      "name": "Tomatenmark",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 1.15
+    },
+    "pesto": {
+      "name": "Pesto",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 0.95
+    },
+    "kokosmilch": {
+      "name": "Kokosmilch",
+      "categoryId": "konserven",
+      "unit": "ml"
+    },
+    "mais": {
+      "name": "Mais",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 0.8
+    },
+    "kidneybohnen": {
+      "name": "Kidneybohnen",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 0.8
+    },
+    "kichererbsen": {
+      "name": "Kichererbsen",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 0.8
+    },
+    "weiße bohnen": {
+      "name": "Weiße Bohnen",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 0.8
+    },
+    "schwarze bohnen": {
+      "name": "Schwarze Bohnen",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 0.8
+    },
+    "erbsen": {
+      "name": "Erbsen",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 0.8
+    },
+    "oliven": {
+      "name": "Oliven",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 0.85
+    },
+    "kapern": {
+      "name": "Kapern",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 0.85
+    },
+    "getrocknete tomaten": {
+      "name": "Getrocknete Tomaten",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 0.8
+    },
+    "gewürzgurken": {
+      "name": "Gewürzgurken",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 0.85
+    },
+    "essiggurken": {
+      "name": "Essiggurken",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 0.85
+    },
+    "jalapeños": {
+      "name": "Jalapeños",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 0.85
+    },
+    "thunfisch": {
+      "name": "Thunfisch (Dose)",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 0.9
+    },
+    "apfelmus": {
+      "name": "Apfelmus",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 1.05
+    },
+    "gemüsebrühe": {
+      "name": "Gemüsebrühe",
+      "categoryId": "konserven",
+      "unit": "ml"
+    },
+    "hühnerbrühe": {
+      "name": "Hühnerbrühe",
+      "categoryId": "konserven",
+      "unit": "ml"
+    },
+    "rinderbrühe": {
+      "name": "Rinderbrühe",
+      "categoryId": "konserven",
+      "unit": "ml"
+    },
+    "currypaste": {
+      "name": "Currypaste",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 1.1
+    },
+    "rote currypaste": {
+      "name": "Rote Currypaste",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 1.1
+    },
+    "grüne currypaste": {
+      "name": "Grüne Currypaste",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 1.1
+    },
+    "misopaste": {
+      "name": "Misopaste",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 1.15
+    },
+    "tahini": {
+      "name": "Tahini / Sesammus",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 1.05
+    },
+    "ajvar": {
+      "name": "Ajvar",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 1.05
+    },
+    "harissa": {
+      "name": "Harissa",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 1.1
+    },
+    "sambal oelek": {
+      "name": "Sambal Oelek",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 1.05
+    },
+    "noriblätter": {
+      "name": "Noriblätter",
+      "categoryId": "konserven",
+      "unit": "stk"
+    },
+    "reispapier": {
+      "name": "Reispapier",
+      "categoryId": "konserven",
+      "unit": "stk"
+    },
+    "mehl": {
+      "name": "Mehl",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.6
+    },
+    "weizenmehl": {
+      "name": "Weizenmehl",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.6
+    },
+    "dinkelmehl": {
+      "name": "Dinkelmehl",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.6
+    },
+    "vollkornmehl": {
+      "name": "Vollkornmehl",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.65
+    },
+    "speisestärke": {
+      "name": "Speisestärke",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.65
+    },
+    "zucker": {
+      "name": "Zucker",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.85
+    },
+    "brauner zucker": {
+      "name": "Brauner Zucker",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.8
+    },
+    "puderzucker": {
+      "name": "Puderzucker",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.55
+    },
+    "vanillezucker": {
+      "name": "Vanillezucker",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.8
+    },
+    "vanilleextrakt": {
+      "name": "Vanilleextrakt",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "backpulver": {
+      "name": "Backpulver",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.9
+    },
+    "natron": {
+      "name": "Natron",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 1.1
+    },
+    "trockenhefe": {
+      "name": "Trockenhefe",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.7
+    },
+    "gelatine": {
+      "name": "Gelatine",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.8
+    },
+    "agar-agar": {
+      "name": "Agar-Agar",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.65
+    },
+    "gemahlene mandeln": {
+      "name": "Gemahlene Mandeln",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.5
+    },
+    "gemahlene haselnüsse": {
+      "name": "Gemahlene Haselnüsse",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.5
+    },
+    "kokosraspel": {
+      "name": "Kokosraspel",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.35
+    },
+    "backkakao": {
+      "name": "Backkakao",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.5
+    },
+    "schokodrops": {
+      "name": "Schokodrops",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.65
+    },
+    "kuvertüre": {
+      "name": "Kuvertüre",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.8
+    },
+    "olivenöl": {
+      "name": "Olivenöl",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "rapsöl": {
+      "name": "Rapsöl",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "sonnenblumenöl": {
+      "name": "Sonnenblumenöl",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "sesamöl": {
+      "name": "Sesamöl",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "kokosöl": {
+      "name": "Kokosöl",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "essig": {
+      "name": "Essig",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "apfelessig": {
+      "name": "Apfelessig",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "weißweinessig": {
+      "name": "Weißweinessig",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "balsamico": {
+      "name": "Balsamico",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "reisessig": {
+      "name": "Reisessig",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "sojasauce": {
+      "name": "Sojasauce",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "teriyakisauce": {
+      "name": "Teriyakisauce",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "fischsauce": {
+      "name": "Fischsauce",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "worcestersauce": {
+      "name": "Worcestersauce",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "sriracha": {
+      "name": "Sriracha",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "sweet chili sauce": {
+      "name": "Sweet Chili Sauce",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "senf": {
+      "name": "Senf",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 1.05
+    },
+    "dijonsenf": {
+      "name": "Dijonsenf",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 1.05
+    },
+    "ketchup": {
+      "name": "Ketchup",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "mayonnaise": {
+      "name": "Mayonnaise",
+      "categoryId": "backen_gewuerze",
+      "unit": "ml"
+    },
+    "salz": {
+      "name": "Salz",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 1.2
+    },
+    "meersalz": {
+      "name": "Meersalz",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 1.1
+    },
+    "pfeffer": {
+      "name": "Pfeffer",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.55
+    },
+    "paprikapulver": {
+      "name": "Paprikapulver",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.45
+    },
+    "geräuchertes paprikapulver": {
+      "name": "Geräuchertes Paprikapulver",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.45
+    },
+    "currypulver": {
+      "name": "Currypulver",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.45
+    },
+    "kurkuma": {
+      "name": "Kurkuma",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.5
+    },
+    "kreuzkümmel": {
+      "name": "Kreuzkümmel / Cumin",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.45
+    },
+    "korianderpulver": {
+      "name": "Koriander (gemahlen)",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.4
+    },
+    "chilipulver": {
+      "name": "Chilipulver",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.45
+    },
+    "cayennepfeffer": {
+      "name": "Cayennepfeffer",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.45
+    },
+    "chiliflocken": {
+      "name": "Chiliflocken",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.35
+    },
+    "knoblauchpulver": {
+      "name": "Knoblauchpulver",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.55
+    },
+    "zwiebelpulver": {
+      "name": "Zwiebelpulver",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.5
+    },
+    "muskatnuss": {
+      "name": "Muskatnuss",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.5
+    },
+    "oregano": {
+      "name": "Oregano (getrocknet)",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.2
+    },
+    "thymian": {
+      "name": "Thymian (getrocknet)",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.25
+    },
+    "rosmarin": {
+      "name": "Rosmarin (getrocknet)",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.25
+    },
+    "italienische kräuter": {
+      "name": "Italienische Kräuter",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.2
+    },
+    "lorbeerblätter": {
+      "name": "Lorbeerblätter",
+      "categoryId": "backen_gewuerze",
+      "unit": "stk",
+      "pieceWeight": 0.5
+    },
+    "zimt": {
+      "name": "Zimt",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.5
+    },
+    "kardamom": {
+      "name": "Kardamom",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.45
+    },
+    "garam masala": {
+      "name": "Garam Masala",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.45
+    },
+    "marmelade": {
+      "name": "Marmelade",
+      "categoryId": "fruehstueck_aufstriche",
+      "unit": "g",
+      "density": 1.3
+    },
+    "konfitüre": {
+      "name": "Konfitüre",
+      "categoryId": "fruehstueck_aufstriche",
+      "unit": "g",
+      "density": 1.3
+    },
+    "honig": {
+      "name": "Honig",
+      "categoryId": "fruehstueck_aufstriche",
+      "unit": "g",
+      "density": 1.4
+    },
+    "ahornsirup": {
+      "name": "Ahornsirup",
+      "categoryId": "fruehstueck_aufstriche",
+      "unit": "ml"
+    },
+    "agavendicksaft": {
+      "name": "Agavendicksaft",
+      "categoryId": "fruehstueck_aufstriche",
+      "unit": "ml"
+    },
+    "nuss-nougat-creme": {
+      "name": "Nuss-Nougat-Creme",
+      "categoryId": "fruehstueck_aufstriche",
+      "unit": "g",
+      "density": 1.2
+    },
+    "erdnussbutter": {
+      "name": "Erdnussbutter",
+      "categoryId": "fruehstueck_aufstriche",
+      "unit": "g",
+      "density": 1.1
+    },
+    "hummus": {
+      "name": "Hummus",
+      "categoryId": "fruehstueck_aufstriche",
+      "unit": "g",
+      "density": 1.05
+    },
+    "kaffee": {
+      "name": "Kaffee",
+      "categoryId": "fruehstueck_aufstriche",
+      "unit": "g",
+      "density": 0.45
+    },
+    "kaffeebohnen": {
+      "name": "Kaffeebohnen",
+      "categoryId": "fruehstueck_aufstriche",
+      "unit": "g",
+      "density": 0.45
+    },
+    "kaffeepulver": {
+      "name": "Kaffeepulver",
+      "categoryId": "fruehstueck_aufstriche",
+      "unit": "g",
+      "density": 0.4
+    },
+    "tee": {
+      "name": "Tee",
+      "categoryId": "fruehstueck_aufstriche",
+      "unit": "g",
+      "density": 0.3
+    },
+    "kakao": {
+      "name": "Kakao",
+      "categoryId": "fruehstueck_aufstriche",
+      "unit": "g",
+      "density": 0.5
+    },
+    "cornflakes": {
+      "name": "Cornflakes",
+      "categoryId": "fruehstueck_aufstriche",
+      "unit": "g",
+      "density": 0.2
+    },
+    "schokolade": {
+      "name": "Schokolade",
+      "categoryId": "snacks_suesses",
+      "unit": "g",
+      "density": 0.85
+    },
+    "zartbitterschokolade": {
+      "name": "Zartbitterschokolade",
+      "categoryId": "snacks_suesses",
+      "unit": "g",
+      "density": 0.85
+    },
+    "chips": {
+      "name": "Chips",
+      "categoryId": "snacks_suesses",
+      "unit": "g",
+      "density": 0.15
+    },
+    "salzstangen": {
+      "name": "Salzstangen",
+      "categoryId": "snacks_suesses",
+      "unit": "g",
+      "density": 0.35
+    },
+    "cracker": {
+      "name": "Cracker",
+      "categoryId": "snacks_suesses",
+      "unit": "g",
+      "density": 0.4
+    },
+    "mandeln": {
+      "name": "Mandeln",
+      "categoryId": "snacks_suesses",
+      "unit": "g",
+      "density": 0.6,
+      "pieceWeight": 1.2
+    },
+    "walnüsse": {
+      "name": "Walnüsse",
+      "categoryId": "snacks_suesses",
+      "unit": "g",
+      "density": 0.5,
+      "pieceWeight": 4
+    },
+    "haselnüsse": {
+      "name": "Haselnüsse",
+      "categoryId": "snacks_suesses",
+      "unit": "g",
+      "density": 0.6,
+      "pieceWeight": 1.2
+    },
+    "cashewkerne": {
+      "name": "Cashewkerne",
+      "categoryId": "snacks_suesses",
+      "unit": "g",
+      "density": 0.55,
+      "pieceWeight": 1.5
+    },
+    "erdnüsse": {
+      "name": "Erdnüsse",
+      "categoryId": "snacks_suesses",
+      "unit": "g",
+      "density": 0.6,
+      "pieceWeight": 1
+    },
+    "pinienkerne": {
+      "name": "Pinienkerne",
+      "categoryId": "snacks_suesses",
+      "unit": "g",
+      "density": 0.6
+    },
+    "sonnenblumenkerne": {
+      "name": "Sonnenblumenkerne",
+      "categoryId": "snacks_suesses",
+      "unit": "g",
+      "density": 0.6
+    },
+    "kürbiskerne": {
+      "name": "Kürbiskerne",
+      "categoryId": "snacks_suesses",
+      "unit": "g",
+      "density": 0.55
+    },
+    "sesam": {
+      "name": "Sesam",
+      "categoryId": "snacks_suesses",
+      "unit": "g",
+      "density": 0.6
+    },
+    "rosinen": {
+      "name": "Rosinen",
+      "categoryId": "snacks_suesses",
+      "unit": "g",
+      "density": 0.65
+    },
+    "wasser": {
+      "name": "Wasser",
+      "categoryId": "getraenke",
+      "unit": "ml"
+    },
+    "mineralwasser": {
+      "name": "Mineralwasser",
+      "categoryId": "getraenke",
+      "unit": "ml"
+    },
+    "apfelsaft": {
+      "name": "Apfelsaft",
+      "categoryId": "getraenke",
+      "unit": "ml"
+    },
+    "orangensaft": {
+      "name": "Orangensaft",
+      "categoryId": "getraenke",
+      "unit": "ml"
+    },
+    "saft": {
+      "name": "Saft",
+      "categoryId": "getraenke",
+      "unit": "ml"
+    },
+    "cola": {
+      "name": "Cola",
+      "categoryId": "getraenke",
+      "unit": "ml"
+    },
+    "limonade": {
+      "name": "Limonade",
+      "categoryId": "getraenke",
+      "unit": "ml"
+    },
+    "bier": {
+      "name": "Bier",
+      "categoryId": "getraenke",
+      "unit": "ml"
+    },
+    "weißwein": {
+      "name": "Weißwein",
+      "categoryId": "getraenke",
+      "unit": "ml"
+    },
+    "rotwein": {
+      "name": "Rotwein",
+      "categoryId": "getraenke",
+      "unit": "ml"
+    },
+    "tk-erbsen": {
+      "name": "TK-Erbsen",
+      "categoryId": "tiefkuehl",
+      "unit": "g",
+      "density": 0.65
+    },
+    "tk-spinat": {
+      "name": "TK-Spinat",
+      "categoryId": "tiefkuehl",
+      "unit": "g",
+      "density": 0.7
+    },
+    "tk-beeren": {
+      "name": "TK-Beeren",
+      "categoryId": "tiefkuehl",
+      "unit": "g",
+      "density": 0.6
+    },
+    "tk-kräuter": {
+      "name": "TK-Kräuter",
+      "categoryId": "tiefkuehl",
+      "unit": "g",
+      "density": 0.45
+    },
+    "pommes": {
+      "name": "Pommes",
+      "categoryId": "tiefkuehl",
+      "unit": "g",
+      "density": 0.45
+    },
+    "blätterteig": {
+      "name": "Blätterteig",
+      "categoryId": "tiefkuehl",
+      "unit": "stk"
+    },
+    "fischstäbchen": {
+      "name": "Fischstäbchen",
+      "categoryId": "tiefkuehl",
+      "unit": "stk"
+    },
+    "eis": {
+      "name": "Eis",
+      "categoryId": "tiefkuehl",
+      "unit": "ml"
+    },
+    "pizza": {
+      "name": "Pizza",
+      "categoryId": "tiefkuehl",
+      "unit": "stk"
+    },
+    "eiswuerfel": {
+      "name": "Eiswürfel",
+      "categoryId": "tiefkuehl",
+      "unit": "g",
+      "density": 0.6
+    },
+    "küchenrolle": {
+      "name": "Küchenrolle",
+      "categoryId": "haushalt",
+      "unit": "stk"
+    },
+    "toilettenpapier": {
+      "name": "Toilettenpapier",
+      "categoryId": "haushalt",
+      "unit": "stk"
+    },
+    "spülmittel": {
+      "name": "Spülmittel",
+      "categoryId": "haushalt",
+      "unit": "ml"
+    },
+    "spülmaschinentabs": {
+      "name": "Spülmaschinentabs",
+      "categoryId": "haushalt",
+      "unit": "stk"
+    },
+    "müllbeutel": {
+      "name": "Müllbeutel",
+      "categoryId": "haushalt",
+      "unit": "stk"
+    },
+    "backpapier": {
+      "name": "Backpapier",
+      "categoryId": "haushalt",
+      "unit": "stk"
+    },
+    "alufolie": {
+      "name": "Alufolie",
+      "categoryId": "haushalt",
+      "unit": "stk"
+    },
+    "frischhaltefolie": {
+      "name": "Frischhaltefolie",
+      "categoryId": "haushalt",
+      "unit": "stk"
+    },
+    "servietten": {
+      "name": "Servietten",
+      "categoryId": "haushalt",
+      "unit": "stk"
+    },
+    "eiswürfel": {
+      "name": "Eiswürfel",
+      "categoryId": "tiefkuehl",
+      "unit": "g",
+      "density": 0.6,
+      "pieceWeight": 20
+    }
+  }
+}

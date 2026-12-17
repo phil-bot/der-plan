@@ -125,6 +125,14 @@ CREATE TABLE IF NOT EXISTS presence (
     day TEXT NOT NULL,
     UNIQUE (participant_id, day)
 );
+CREATE TABLE IF NOT EXISTS rooms (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, name TEXT NOT NULL, beds INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS room_members (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    participant_id INTEGER NOT NULL REFERENCES participants(id) ON DELETE CASCADE, persons INTEGER NOT NULL, UNIQUE (room_id, participant_id));
+CREATE TABLE IF NOT EXISTS rides (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, driver_id INTEGER NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
+    direction TEXT NOT NULL, origin TEXT NOT NULL DEFAULT '', time TEXT NOT NULL DEFAULT '', seats INTEGER NOT NULL,
+    amount_cents INTEGER NOT NULL DEFAULT 0, split TEXT NOT NULL DEFAULT 'riders');
+CREATE TABLE IF NOT EXISTS ride_members (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, ride_id INTEGER NOT NULL REFERENCES rides(id) ON DELETE CASCADE,
+    participant_id INTEGER NOT NULL REFERENCES participants(id) ON DELETE CASCADE, persons INTEGER NOT NULL, UNIQUE (ride_id, participant_id));
 """
 
 
@@ -142,6 +150,8 @@ def add_missing_columns(conn):
     """Ergänzt neue Spalten in bestehenden Datenbanken."""
     for table, column, ddl in (
             ("participants", "factor", "REAL NOT NULL DEFAULT 1"),
+            ("presence", "time_from", "TEXT NOT NULL DEFAULT ''"),
+            ("presence", "time_to", "TEXT NOT NULL DEFAULT ''"),
             ("meals", "recipe_id", "INTEGER REFERENCES recipes(id) ON DELETE SET NULL")):
         if column not in [r[1] for r in conn.execute(f"PRAGMA table_info({table})")]:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")

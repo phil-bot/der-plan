@@ -30,7 +30,10 @@ async function planView(view, cfg) {
       <div class="slots">${seated.map((p) => `<button type="button" class="pill" aria-pressed="true" data-remove="${item.id}" data-pid="${p.id}" title="Einen Platz freigeben" aria-label="${esc(p.name)}: einen Platz freigeben">${esc(p.name)} ×</button>`).join("")}${
         `<button type="button" class="pill free" data-pick-slot="${key}" aria-label="Platz belegen">+</button>`.repeat(Math.max(free, 0))}</div>
       ${pickingPlan === key && free > 0 ? `<div class="slots picker"><span class="muted">Wer bekommt den Platz?</span>${
-        open.map((p) => `<button type="button" class="pill" data-add="${item.id}" data-pid="${p.id}">${esc(p.name)} (${rest(p, item)} offen)</button>`).join("") || '<span class="muted">Alle sind verplant.</span>'
+        open.map((p) => {
+          const n = rest(p, item);
+          return `<button type="button" class="pill" data-add="${item.id}" data-pid="${p.id}">${esc(p.name)}${n > 1 ? ` <span class="badge">${n}</span>` : ""}</button>`;
+        }).join("") || '<span class="muted">Alle sind verplant.</span>'
       }${ibtn("close", "Auswahl schließen", { cls: "ghost", attrs: 'data-pick-slot=""' })}</div>` : ""}
     </section>`;
   };
@@ -112,7 +115,7 @@ function fahrten(view) {
       choice("Richtung", "direction", r.direction, [["hin", "Hin"], ["rueck", "Rück"]]) +
       field("Abfahrtsort", "origin", r.origin, 'maxlength="120"') +
       field("Zeit", "time", r.time, 'maxlength="40" placeholder="z. B. Di 14:00"') +
-      field("Freie Plätze für Mitfahrer", "seats", r.seats, 'type="number" min="0" max="60" required'),
+      field("Freie Plätze", "seats", r.seats, 'type="number" min="0" max="60" required'),
     title: (r, person) => [`${way(r.direction)} mit ${person(r.driver_id).name}`, r.origin, r.time].filter(Boolean).join(", "),
     capacity: (r) => r.seats,
     peers: (items, item) => items.filter((i) => i.direction === item.direction),

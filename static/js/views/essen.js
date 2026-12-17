@@ -189,8 +189,11 @@ function recipeCard(recipes) {
     : "";
   return `<section class="card">
     ${plusHead("Rezepte", "recipeNew", editingRecipe === "new", "Neues Rezept")}
-    ${form}
     <ul class="list">${recipes.map((x) => `<li><span class="main">${esc(x.name)} <span class="muted">· für ${fmtNum(x.persons)} Personen · ${x.items.length} Zutaten</span></span><button type="button" class="btn ghost icon" data-recipe="${x.id}" aria-label="${esc(x.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></li>`).join("") || '<li class="muted">Noch keine Rezepte.</li>'}</ul>
+    ${r ? `<dialog class="recipe-dialog">
+    <div class="card-head dialog-head"><h2>${r.id ? "Rezept" : "Neues Rezept"}</h2>${r.id ? ibtn("close", "Schließen", { cls: "ghost", attrs: 'id="recipeClose"' }) : ""}</div>
+    ${form}
+    </dialog>` : ""}
   </section>`;
 }
 function wireRecipes(view, recipes) {
@@ -204,6 +207,13 @@ function wireRecipes(view, recipes) {
   if ($("#recipeNew")) $("#recipeNew").onclick = () => open(editingRecipe === "new" ? null : "new");
   const form = $("#recipeForm");
   if (!form) return;
+  const dlg = form.closest("dialog");
+  dlg.oncancel = (ev) => {
+    ev.preventDefault();
+    open(null);
+  };
+  if ($("#recipeClose")) $("#recipeClose").onclick = () => open(null);
+  if (!dlg.open) dlg.showModal();
   const wireDel = () =>
     form
       .querySelectorAll("[data-ing-del]")

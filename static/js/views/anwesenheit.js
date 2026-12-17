@@ -1,6 +1,8 @@
 "use strict";
 // ---------- Teilnehmer & Anwesenheit ----------
 let partFormOpen = false;
+const CLOCK_ICON =
+  '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 function partRow(p) {
   if (p.id !== editingPart) {
     return `<li><span class="main">${esc(p.name)}${p.factor !== 1 ? ` <span class="muted">${factorText(p.factor)}</span>` : ""}${p.group_name ? `<br><span class="muted">${esc(p.group_name)}</span>` : ""}</span>
@@ -8,7 +10,7 @@ function partRow(p) {
   }
   return `<li><form class="row" data-part-form="${p.id}" style="flex:1">
       <label class="grow2">Name <input name="name" maxlength="80" required value="${esc(p.name)}"></label>
-      <label class="grow2">Gruppe (optional) <input name="group_name" maxlength="80" value="${esc(p.group_name)}"></label>
+      <label>Gruppe (optional) <input name="group_name" maxlength="80" value="${esc(p.group_name)}"></label>
       ${factorField(p.factor)}
       <button class="btn danger icon" data-part-del="${p.id}" aria-label="${esc(p.name)} entfernen" title="Entfernen">${icon("trash")}</button>
       ${ibtn("save", "Speichern", { type: "submit" })}
@@ -26,13 +28,15 @@ async function anwesenheit(view) {
     const own = days.filter((d) => here.has(`${pid}|${d}`));
     return [own[0], own[own.length - 1]];
   };
-  const timeChips = (p, d) => {
+  // Ein Feld: Haken in der Mitte, Ankunft davor (erster Tag), Abreise dahinter (letzter Tag)
+  const presCell = (p, d) => {
+    const on = here.has(`${p.id}|${d}`);
     const [first, last] = firstLast(p.id);
     const t = times.get(`${p.id}|${d}`) || [];
-    return [[d === first, 0, "an", "Ankunft"], [d === last, 1, "ab", "Abreise"]]
-      .filter(([show]) => show)
-      .map(([, i, short, long]) => `<button type="button" class="time-chip" data-time="${i}" data-pid="${p.id}" data-day="${d}" aria-label="${long} ${esc(p.name)} am ${dayLabel(d)}">${short} ${esc(t[i] || "–:–")}</button>`)
-      .join("");
+    const timeBtn = (i, long) =>
+      `<button type="button" class="time-btn" data-time="${i}" data-pid="${p.id}" data-day="${d}" aria-label="${long} ${esc(p.name)} am ${dayLabel(d)}: ${esc(t[i] || "Zeit eintragen")}" title="${long}">${t[i] ? esc(t[i]) : CLOCK_ICON}</button>`;
+    return `<div class="pres ${on ? "on" : ""}">${d === first ? timeBtn(0, "Ankunft") : ""}<button type="button" class="dot" aria-pressed="${on}" data-pres-pid="${p.id}" ${p.factor ? "" : "data-zero"} data-pres-day="${d}"
+      aria-label="${esc(p.name)} am ${dayLabel(d)}: ${on ? "anwesend" : "abwesend"}">${on ? "✓" : ""}</button>${d === last ? timeBtn(1, "Abreise") : ""}</div>`;
   };
   const peopleCard = `
   <section class="card">
@@ -41,7 +45,7 @@ async function anwesenheit(view) {
     ${partFormOpen ? `
     <form class="row add-row" id="partForm">
       <label class="grow2">Name <input name="name" maxlength="80" required placeholder="z. B. Anna oder Familie Müller"></label>
-      <label class="grow2">Gruppe (optional) <input name="group_name" maxlength="80" placeholder="z. B. Anna &amp; Ben"></label>
+      <label>Gruppe (optional) <input name="group_name" maxlength="80" placeholder="z. B. Anna &amp; Ben"></label>
       ${factorField(1)}
       ${newActions("partCancel")}
     </form>` : ""}
@@ -50,7 +54,7 @@ async function anwesenheit(view) {
   const calendar = `
   <section class="card calendar-wrap" aria-label="Anwesenheit als Kalender">
     <h2 class="cal-title">Anwesenheit</h2>
-    <p class="muted cal-note">Ein Tippen auf ein Feld schaltet die Anwesenheit um. „an“ und „ab“ tragen die Uhrzeit für Ankunft und Abreise ein.</p>
+    <p class="muted cal-note">Ein Tippen auf ein Feld schaltet die Anwesenheit um. Die Uhr vorn steht für die Ankunft, die Uhr hinten für die Abreise.</p>
     <div class="cal-scroll"><table class="cal">
       <thead><tr><th scope="col">Teilnehmer</th>${days.map((d) => `<th scope="col">${dayLabel(d)}</th>`).join("")}</tr></thead>
       <tbody>${
@@ -58,11 +62,7 @@ async function anwesenheit(view) {
           .map(
             (p) =>
               `<tr><th scope="row">${esc(p.name)}</th>${days
-                .map((d) => {
-                  const on = here.has(`${p.id}|${d}`);
-                  return `<td><button type="button" class="dot ${on ? "on" : ""}" aria-pressed="${on}" data-pres-pid="${p.id}" ${p.factor ? "" : "data-zero"} data-pres-day="${d}"
-          aria-label="${esc(p.name)} am ${dayLabel(d)}: ${on ? "anwesend" : "abwesend"}">${on ? "✓" : ""}</button>${timeChips(p, d)}</td>`;
-                })
+                .map((d) => `<td>${presCell(p, d)}</td>`)
                 .join("")}</tr>`,
           )
           .join("") || '<tr><td class="muted">Noch keine Teilnehmer.</td></tr>'
@@ -77,11 +77,23 @@ async function anwesenheit(view) {
     const i = Number(b.dataset.time);
     const value = [...(times.get(`${pid}|${day}`) || ["", ""])];
     const dlg = document.createElement("dialog");
-    dlg.innerHTML = `<form method="dialog" class="row">
-      <label>${i ? "Abreise" : "Ankunft"}, ${dayLabel(day)} <input type="time" name="t" value="${esc(value[i] || "")}"></label>
-      <button class="btn" value="save">Speichern</button>
-      <button class="btn ghost" value="" formnovalidate>Abbrechen</button>
+    const title = i ? "Abreise" : "Ankunft";
+    dlg.className = "share-dialog time-dialog";
+    dlg.innerHTML = `<form method="dialog" class="stack">
+      <div class="card-head dialog-head"><h2>${title}, ${dayLabel(day)}</h2></div>
+      <input type="time" name="t" value="${esc(value[i] || "")}" aria-label="Uhrzeit ${title}">
+      <div class="row end">
+        ${value[i] ? ibtn("trash", "Zeit löschen", { cls: "danger", attrs: "data-clear" }) : ""}
+        ${ibtn("close", "Abbrechen", { cls: "ghost", attrs: "data-close" })}
+        ${ibtn("save", "Speichern", { type: "submit", attrs: 'value="save"' })}
+      </div>
     </form>`;
+    dlg.querySelector("[data-close]").onclick = () => dlg.close("");
+    const clear = dlg.querySelector("[data-clear]");
+    if (clear) clear.onclick = () => {
+      dlg.querySelector("input").value = "";
+      dlg.close("save");
+    };
     document.body.append(dlg);
     dlg.onclose = async () => {
       const ok = dlg.returnValue === "save";

@@ -86,7 +86,22 @@ details summary { cursor: pointer; padding: 10px 0; }
 .slots .pill { min-height: var(--h); }
 .slots .pill.free { min-width: 72px; border-style: dashed; }
 
-.cal .time-chip { display: block; margin: 2px auto 0; padding: 2px 4px; font: inherit; font-size: .7rem; white-space: nowrap; background: none; border: 1px solid currentColor; border-radius: 6px; color: inherit; cursor: pointer; }
+/* Anwesenheitsfeld: Haken und Zeiten in einem Rahmen */
+.cal .pres { position: relative; display: flex; align-items: stretch; min-height: var(--h); border: 1px solid var(--line); border-radius: var(--r); }
+.cal .pres.on { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.cal .pres .dot { flex: 1; width: auto; min-width: var(--h); border: 0; }
+/* Zeiten liegen über dem Rand des Felds, der Haken bleibt dadurch immer mittig */
+.cal .time-btn { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; min-width: var(--h); padding: 0 6px; border: 0; border-radius: var(--r); background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; cursor: pointer; }
+.cal .time-btn[data-time="0"] { left: 0; }
+.cal .time-btn[data-time="1"] { right: 0; }
+
+/* Zeitdialog: Aussehen wie die übrigen Dialoge, nur schmaler */
+dialog.share-dialog.time-dialog { width: min(92vw, 320px); }
+.time-dialog h2 { margin: 0; }
+.time-dialog input { width: 100%; }
+
+/* Zähler in den Personen-Pills */
+.pill .badge { display: inline-block; min-width: 1.6em; margin-left: 4px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: var(--fs-xs); text-align: center; }
 
 [hidden] { display: none !important; }
 .grid > .wide { grid-column: 1 / -1; }

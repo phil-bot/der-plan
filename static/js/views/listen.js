@@ -18,8 +18,7 @@ function listTabs(lists, items, people) {
     listFormOpen
       ? `<form class="row add-row" id="listForm">
     <label class="grow2">Name der Liste <input name="name" maxlength="80" required placeholder="z. B. Spiele"></label>
-    <button type="button" class="btn ghost" id="listFormCancel">Abbrechen</button>
-    ${ibtn("add", "Anlegen", { type: "submit" })}
+    ${newActions("listFormCancel")}
     </form>`
       : ""
   }

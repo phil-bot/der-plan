@@ -1,5 +1,6 @@
 "use strict";
 // ---------- Teilnehmer & Anwesenheit ----------
+let partFormOpen = false;
 function partRow(p) {
   if (p.id !== editingPart) {
     return `<li><span class="main">${esc(p.name)}${p.factor !== 1 ? ` <span class="muted">${factorText(p.factor)}</span>` : ""}${p.group_name ? `<br><span class="muted">${esc(p.group_name)}</span>` : ""}</span>
@@ -35,20 +36,21 @@ async function anwesenheit(view) {
   };
   const peopleCard = `
   <section class="card">
-    <h2>Teilnehmer (Personen &amp; Familien)</h2>
+    ${plusHead("Teilnehmer (Personen &amp; Familien)", "partPlus", partFormOpen, "Neuer Teilnehmer")}
     <p class="muted">Diese Liste wird überall verwendet: Kosten, Essen, Wünsche und Anwesenheit. Eine Familie kann als ein Teilnehmer geführt werden. Faktor/Personen zählt bei Kosten und Mengen (z. B. Kind 0,5, Familie 2,5). Für Betten und Autoplätze wird aufgerundet.</p>
-    <form class="row nowrap" id="partForm">
+    ${partFormOpen ? `
+    <form class="row add-row" id="partForm">
       <label class="grow2">Name <input name="name" maxlength="80" required placeholder="z. B. Anna oder Familie Müller"></label>
       <label class="grow2">Gruppe (optional) <input name="group_name" maxlength="80" placeholder="z. B. Anna &amp; Ben"></label>
       ${factorField(1)}
-      ${ibtn("add", "Hinzufügen", { type: "submit" })}
-    </form>
-    <ul class="list" style="margin-top:12px">${people.map(partRow).join("") || '<li class="muted">Noch keine Teilnehmer.</li>'}</ul>
+      ${newActions("partCancel")}
+    </form>` : ""}
+    <ul class="list">${people.map(partRow).join("") || '<li class="muted">Noch keine Teilnehmer.</li>'}</ul>
   </section>`;
   const calendar = `
   <section class="card calendar-wrap" aria-label="Anwesenheit als Kalender">
     <h2 class="cal-title">Anwesenheit</h2>
-    <p class="muted" style="padding:0 14px">Ein Tippen auf ein Feld schaltet die Anwesenheit um. „an“ und „ab“ tragen die Uhrzeit für Ankunft und Abreise ein.</p>
+    <p class="muted cal-note">Ein Tippen auf ein Feld schaltet die Anwesenheit um. „an“ und „ab“ tragen die Uhrzeit für Ankunft und Abreise ein.</p>
     <div class="cal-scroll"><table class="cal">
       <thead><tr><th scope="col">Teilnehmer</th>${days.map((d) => `<th scope="col">${dayLabel(d)}</th>`).join("")}</tr></thead>
       <tbody>${
@@ -92,15 +94,24 @@ async function anwesenheit(view) {
     dlg.showModal();
   }));
 
-  $("#partForm").onsubmit = async (ev) => {
-    ev.preventDefault();
-    await quiet(act("POST", "/participants", formData(ev.target)));
+  $("#partPlus").onclick = () => {
+    partFormOpen = !partFormOpen;
     anwesenheit(view);
   };
+  if (partFormOpen) {
+    $("#partCancel").onclick = () => $("#partPlus").click();
+    // Formular bleibt offen, damit mehrere Personen nacheinander angelegt werden können
+    $("#partForm").onsubmit = async (ev) => {
+      ev.preventDefault();
+      await quiet(act("POST", "/participants", formData(ev.target)));
+      await anwesenheit(view);
+      $("#partForm input")?.focus();
+    };
+  }
   view.querySelectorAll("[data-part-edit]").forEach(
     (b) =>
       (b.onclick = () => {
-        editingPart = Number(b.dataset.partEdit);
+        editingPart = editingPart === Number(b.dataset.partEdit) ? null : Number(b.dataset.partEdit);
         anwesenheit(view);
       }),
   );

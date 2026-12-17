@@ -180,17 +180,17 @@ function recipeCard(recipes) {
       <datalist id="units">${["g", "kg", "ml", "l", "Stück", "EL", "TL", "Pck.", "Prise"].map((u) => `<option value="${u}">`).join("")}</datalist>
       <div class="row"><label>Link (https://) <input name="link" type="url" maxlength="500" value="${esc(r.link)}"></label></div>
       <div class="row"><label>Beschreibung <textarea name="details" rows="3" maxlength="2000">${esc(r.details)}</textarea></label></div>
-      <div class="row end">
-        ${r.id ? '<button type="button" class="btn danger" id="recipeDel">Löschen</button>' : ""}
-        <button type="button" class="btn ghost" id="recipeCancel">Abbrechen</button>
-        <button type="submit" class="btn">Speichern</button>
-      </div>
+      ${
+        r.id
+          ? `<div class="form-actions">${ibtn("trash", "Rezept löschen", { cls: "danger", attrs: 'id="recipeDel"' })}${ibtn("save", "Speichern", { type: "submit" })}</div>`
+          : newActions("recipeCancel")
+      }
     </form>`
-    : `<button type="button" class="btn" id="recipeNew">Neues Rezept</button>`;
+    : "";
   return `<section class="card">
-    <h2>Rezepte</h2>
-    <ul class="list">${recipes.map((x) => `<li><span class="main">${esc(x.name)} <span class="muted">· für ${fmtNum(x.persons)} Personen · ${x.items.length} Zutaten</span></span><button type="button" class="btn ghost icon" data-recipe="${x.id}" aria-label="${esc(x.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></li>`).join("") || '<li class="muted">Noch keine Rezepte.</li>'}</ul>
+    ${plusHead("Rezepte", "recipeNew", editingRecipe === "new", "Neues Rezept")}
     ${form}
+    <ul class="list">${recipes.map((x) => `<li><span class="main">${esc(x.name)} <span class="muted">· für ${fmtNum(x.persons)} Personen · ${x.items.length} Zutaten</span></span><button type="button" class="btn ghost icon" data-recipe="${x.id}" aria-label="${esc(x.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></li>`).join("") || '<li class="muted">Noch keine Rezepte.</li>'}</ul>
   </section>`;
 }
 function wireRecipes(view, recipes) {
@@ -200,8 +200,8 @@ function wireRecipes(view, recipes) {
   };
   view
     .querySelectorAll("[data-recipe]")
-    .forEach((b) => (b.onclick = () => open(Number(b.dataset.recipe))));
-  if ($("#recipeNew")) $("#recipeNew").onclick = () => open("new");
+    .forEach((b) => (b.onclick = () => open(editingRecipe === Number(b.dataset.recipe) ? null : Number(b.dataset.recipe))));
+  if ($("#recipeNew")) $("#recipeNew").onclick = () => open(editingRecipe === "new" ? null : "new");
   const form = $("#recipeForm");
   if (!form) return;
   const wireDel = () =>
@@ -213,7 +213,7 @@ function wireRecipes(view, recipes) {
     $("#ingredients").insertAdjacentHTML("beforeend", ingredientInputs());
     wireDel();
   };
-  $("#recipeCancel").onclick = () => open(null);
+  if ($("#recipeCancel")) $("#recipeCancel").onclick = () => open(null);
   form.onsubmit = async (ev) => {
     ev.preventDefault();
     const items = [...form.querySelectorAll("[data-ing]")]
@@ -263,7 +263,7 @@ async function essen(view) {
   view.innerHTML = `
   <section class="card calendar-wrap" aria-label="Essensplan als Kalender">
     <h2 class="cal-title">Essensplan</h2>
-    <p class="muted" style="padding:0 14px">Tippe auf + für ein neues Gericht oder auf ein Gericht, um es zu ändern.</p>
+    <p class="muted cal-note">Tippe auf + für ein neues Gericht oder auf ein Gericht, um es zu ändern.</p>
     <div class="cal-scroll"><table class="cal">
       <thead><tr><th scope="col">Tag</th>${SLOTS.map(([, v]) => `<th scope="col">${v}</th>`).join("")}</tr></thead>
       <tbody>${days

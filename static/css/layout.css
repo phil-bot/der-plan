@@ -178,3 +178,12 @@
   flex-wrap: wrap;
   align-items: center;
 }
+
+/* Einheitliche Abstände: Raster regeln den Abstand selbst, jede Karte hat denselben Kopf */
+.grid, .plan { margin-bottom: var(--gap-l); }
+.grid > .card, .plan > .card { margin: 0; }
+.card > h2:first-child, .card > .card-head:first-child { display: flex; align-items: center; min-height: 36px; margin: 0 0 var(--gap); }
+.card > ul.list:not(:first-child) { margin-top: var(--gap); }
+.form-actions { display: flex; justify-content: flex-end; gap: var(--gap); margin-left: auto; }
+.calendar-wrap > .cal-title:first-child { margin: 0; padding: var(--gap-l) var(--gap-l) 0; }
+.cal-note { padding: 0 var(--gap-l); }

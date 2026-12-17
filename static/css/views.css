@@ -51,7 +51,6 @@ table.cal .item .linkbtn { display: block; width: 100%; text-align: left; font-w
 table.cal .item { border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; cursor: pointer; }
 table.cal .item:hover { border-color: currentColor; }
 a.note-link { font-size: 0.85em; font-weight: 400; white-space: nowrap; }
-.calendar-wrap .cal-title { padding: 10px 14px 0; }
 /* verdeckt den Spalt links neben der fixierten Spalte */
 table.cal thead th:first-child, table.cal tbody th, table.cal tfoot th { box-shadow: inset -1px 0 var(--line), -3px 0 0 var(--card); }
 table.cal thead th:first-child, table.cal tbody th, table.cal tfoot th { left: -1px; }

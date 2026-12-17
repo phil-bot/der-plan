@@ -96,7 +96,7 @@ async function einkauf(view) {
       <label>Notiz / Menge <input name="note" maxlength="150"></label>
       ${ibtn("add", "Hinzufügen", { type: "submit" })}
     </form>
-    <ul class="list" style="margin-top:12px">${items.map((i) => shopRow(i)).join("") || '<li class="muted">Leer.</li>'}</ul>
+    <ul class="list">${items.map((i) => shopRow(i)).join("") || '<li class="muted">Leer.</li>'}</ul>
   </section>`;
   $("#shopForm").onsubmit = async (ev) => {
     ev.preventDefault();

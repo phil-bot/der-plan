@@ -12,4 +12,4 @@ __pycache__/
 docker-compose*.yml
 README.md
 LICENSE
-local_test.sh
+*.zip

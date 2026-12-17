@@ -34,8 +34,7 @@ async function kosten(view) {
         catFormOpen
           ? `<form class="row add-row" id="newCat">
         <label class="grow2">Name der Kategorie <input name="name" maxlength="80" required autofocus></label>
-        ${ibtn("add", "Anlegen", { type: "submit" })}
-        ${ibtn("close", "Abbrechen", { cls: "ghost", attrs: 'id="catCancel"' })}
+        ${newActions("catCancel")}
       </form>`
           : ""
       }
@@ -207,8 +206,7 @@ function newExpense(s, names) {
     ${choice("Verteilen auf", "split", "riders", SPLITS)}
     <label>Bezahlt von <select name="payer_id" required>${participantOptions(s.persons, null, "–")}</select></label>
     ${field("Datum", "incurred_on", "", 'type="date"')}
-    ${ibtn("save", "Speichern", { type: "submit" })}
-    ${ibtn("close", "Abbrechen", { cls: "ghost", attrs: 'id="expCancel"' })}
+    ${newActions("expCancel")}
   </form>`;
 }
 // Zeile mit Stift; das Bearbeiten-Formular erscheint darunter

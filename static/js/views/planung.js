@@ -1,4 +1,5 @@
 "use strict";
+let planFormOpen = null; // Pfad, dessen Neu-Formular offen ist
 let editingPlan = null; // Eintrag im Bearbeiten-Modus
 let pickingPlan = null; // Eintrag mit offener Personenauswahl
 
@@ -14,8 +15,8 @@ async function planView(view, cfg) {
     const driving = list.some((i) => i.driver_id === p.id) ? 1 : 0;
     return Math.max(places(p) - assigned(p, list) - driving, 0);
   };
-  const form = (item, extra = "") =>
-    `<form class="row" data-item="${item.id || ""}">${cfg.fields(item, people)}${extra}${ibtn("save", "Speichern", { type: "submit" })}</form>`;
+  const form = (item, extra = "", actions = ibtn("save", "Speichern", { type: "submit" })) =>
+    `<form class="row" data-item="${item.id || ""}">${cfg.fields(item, people)}${extra}${actions}</form>`;
   const card = (item) => {
     const key = `${cfg.path}:${item.id}`;
     const seated = item.members.flatMap((m) => Array(m.persons).fill(person(m.participant_id)));
@@ -34,14 +35,20 @@ async function planView(view, cfg) {
     </section>`;
   };
   view.innerHTML = `<div class="plan">
-    <section class="card"><h2>${cfg.add}</h2>${form(cfg.empty)}${cfg.summary(people, items, assigned)}</section>
+    <section class="card">${plusHead(cfg.add, "planPlus", planFormOpen === cfg.path, cfg.add)}${planFormOpen === cfg.path ? form(cfg.empty, "", newActions("planCancel")) : ""}${cfg.summary(people, items, assigned)}</section>
     ${items.map(card).join("")}</div>`;
 
   const send = async (method, path, body) => {
     const ok = await quiet(act(method, path, body));
     if (ok && !path.endsWith("/members")) editingPlan = null;
+    if (ok && method === "POST") planFormOpen = null;
     planView(view, cfg);
   };
+  $("#planPlus").onclick = () => {
+    planFormOpen = planFormOpen === cfg.path ? null : cfg.path;
+    planView(view, cfg);
+  };
+  if ($("#planCancel")) $("#planCancel").onclick = () => $("#planPlus").click();
   view.querySelectorAll("[data-item]").forEach((f) => (f.onsubmit = (ev) => {
     ev.preventDefault();
     const id = f.dataset.item;

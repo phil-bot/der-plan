@@ -21,7 +21,7 @@
 
 ## Demo
 
-- Eine Demo (lesend) ist hier zu sehen: https://der-plan.grothu.net/?t=YGMyITE_2Y7w6OuCpJ-qRs76zGnirLDV
+- Eine Demo (lesend) ist hier zu sehen: https://der-plan.grothu.net/YGMyITE_2Y7w6OuCpJ-qRs76zGnirLDV
 
 ## Installation
 

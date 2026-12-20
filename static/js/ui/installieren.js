@@ -22,11 +22,11 @@ window.addEventListener("appinstalled", () => {
   renderInstall();
 });
 
-// Icon-Button in der Kopfzeile des Seitenmenüs ein- oder ausblenden (bei jedem Öffnen)
+// Button "App installieren" unter der Kopfzeile des Seitenmenüs ein- oder ausblenden (bei jedem Öffnen)
 function renderInstall() {
   const btn = $("#installBtn");
   if (!btn) return;
-  btn.innerHTML = icon("install");
+  btn.innerHTML = `${icon("install")}App installieren`;
   $("#installHint").hidden = true;
   btn.hidden = !canInstall();
 }

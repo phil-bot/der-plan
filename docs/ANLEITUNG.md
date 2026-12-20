@@ -117,7 +117,7 @@ Wünsche und Packlisten (wer bringt es mit) und Anwesenheit.
 
 Das Seitenmenü (Logo oben links) enthält von oben nach unten:
 
-- **App installieren:** ein Download-Symbol in der Kopfzeile des Menüs, links neben dem Schließen-Knopf. In Chrome, Edge und auf Android öffnet es den Installationsdialog des Browsers. Auf iPhone und iPad zeigt es eine kurze Anleitung („Teilen → Zum Home-Bildschirm“). Ist die App schon installiert oder bietet der Browser keine Installation an, fehlt das Symbol.
+- **App installieren:** eine Schaltfläche direkt unter der Kopfzeile des Menüs. In Chrome, Edge und auf Android öffnet sie den Installationsdialog des Browsers. Auf iPhone und iPad zeigt sie eine kurze Anleitung („Teilen → Zum Home-Bildschirm“). Ist die App schon installiert oder bietet der Browser keine Installation an, fehlt die Schaltfläche.
 - **Meine Veranstaltungen** mit Teilen-Schaltfläche bei der geöffneten Veranstaltung, „+“ zum Anlegen einer neuen Veranstaltung (öffnet die Startseite) und dem Bereich „Veranstaltung öffnen“ zum Einfügen eines Links oder Codes.
 - **App-Einstellungen** unten im Menü, nur für diesen Browser, als Schalter mit gleitender Markierung: Farbschema und Darstellung (System, Hell oder Dunkel). Das Logo übernimmt die Akzentfarbe des Farbschemas. Die Einstellungen der Veranstaltung (Name, Zeitraum, Mahlzeiten, Export, Löschung) stehen im Tab „Einstellungen“.
 - **Fußzeile** mit Version, GitHub, Doku und Lizenz. Sie steht auch auf der Startseite im Menü.

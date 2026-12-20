@@ -126,7 +126,7 @@
         {
           "amount": 150,
           "unit": "g",
-          "name": "Käse"
+          "name": "Reibekäse"
         }
       ]
     },
@@ -144,7 +144,7 @@
         {
           "amount": 800,
           "unit": "g",
-          "name": "Tomaten (Dose)"
+          "name": "Gehackte Tomaten"
         },
         {
           "amount": 2,
@@ -177,7 +177,7 @@
         {
           "amount": 800,
           "unit": "g",
-          "name": "Tomaten (Dose)"
+          "name": "Gehackte Tomaten"
         },
         {
           "amount": 1,
@@ -187,7 +187,7 @@
         {
           "amount": 100,
           "unit": "g",
-          "name": "Käse"
+          "name": "Reibekäse"
         }
       ]
     }
@@ -262,8 +262,8 @@
   ],
   "shopping": [
     {
-      "name": "Grillkohle",
-      "note": "1 Sack",
+      "name": "Alufolie",
+      "note": "1 Rolle",
       "checked": true
     },
     {
@@ -277,7 +277,7 @@
       "checked": false
     },
     {
-      "name": "Getränke",
+      "name": "Mineralwasser",
       "note": "2 Kisten",
       "checked": true
     }

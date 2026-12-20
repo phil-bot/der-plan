@@ -1,0 +1,86 @@
+# Wartung und Kommandozeile
+
+## Kommandozeile
+
+Die Betreiber-Kommandozeile arbeitet direkt auf der Datenbank und braucht weder Geheimwort noch Mailversand. Im Container:
+
+    docker compose exec app python -m app.cli <Befehl>
+
+| Befehl | Wirkung |
+|---|---|
+| `events` | Listet alle Veranstaltungen mit ID, Name, Zeitraum und Tag des letzten Aufrufs. |
+| `new-event "Name" [von] [bis]` | Legt eine Veranstaltung an (Datum als `JJJJ-MM-TT`) und gibt beide Links aus. Es wird **keine Mail** gesendet und keine Adresse gespeichert. |
+| `token <id> write` / `token <id> read` | Erzeugt einen **zusätzlichen** Bearbeiten- oder Lese-Link. Das ist der Weg, wenn jemand den Bearbeiten-Link verloren hat. |
+| `revoke <id>` | Sperrt **alle** Links der Veranstaltung, Bearbeiten und Lesen. Danach mit `token` neue Links erzeugen. |
+| `delete <id>` | Löscht die Veranstaltung mit allen Daten, ohne Rückfrage. |
+
+Beispiele:
+
+    docker compose exec app python -m app.cli events
+    docker compose exec app python -m app.cli new-event "Sommerfest" 2027-07-02 2027-07-04
+    docker compose exec app python -m app.cli token 3 write
+
+Wichtig:
+
+- Die Ausgabe enthält **Zugangslinks**. Nur im Terminal des Betreibers verwenden, nicht in Logs, Tickets oder Chats einfügen.
+- Die Links bestehen aus `BASE_URL` und dem Code. Ist `BASE_URL` im Container nicht gesetzt, zeigen sie auf `http://localhost:8080`.
+- Ein per `token … read` erzeugter Lese-Link ersetzt einen bestehenden Lese-Link **nicht**, im Teilen-Dialog erscheint jedoch immer nur der jüngste Lese-Link.
+- Der Befehl ohne oder mit unbekanntem Argument gibt die Kurzhilfe aus.
+
+## Logs
+
+    docker compose logs -f app
+
+- Beim Start meldet der Server fehlende Konfiguration („CREATE_SECRET ist nicht gesetzt“, „Kein E-Mail-Versand konfiguriert“) und `DER PLAN läuft auf Port 8080`.
+- Zugangscodes werden in den Zugriffszeilen durch `***` ersetzt. Die regelmäßige Abfrage der Aktualisierung (`/api/revision`) wird nicht protokolliert.
+- Als Client-Adresse steht die des Reverse-Proxys, weil der Server `X-Forwarded-For` nicht auswertet.
+- Unerwartete Fehler erscheinen als `Fehler bei <Methode> <Pfad>: …`. Die Nutzer sehen nur „Interner Fehler“.
+- Mit `MAIL_MODE=log` stehen Mails samt Links im Log. Nur zum Testen.
+
+## Automatische Löschung
+
+Der Server löscht Veranstaltungen, die **ein Jahr lang nicht aufgerufen** wurden (siehe [Anleitung für Nutzer](../guide/export-import-deletion.md#automatische-löschung)). Aus Betreibersicht:
+
+- Geprüft wird beim Start und danach alle 6 Stunden. Die Meldung „N abgelaufene Veranstaltung(en) automatisch gelöscht.“ erscheint im Log.
+- Als Aufruf zählt jeder Zugriff mit gültigem Link. Gespeichert wird nur der Tag. Die Spalte „zuletzt aufgerufen“ der Kommandozeile zeigt ihn. Löschdatum = dieser Tag plus ein Jahr.
+- **Ohne hinterlegte Adresse** wird still gelöscht.
+- **Mit Adresse** geht vorher ein Export per Mail raus. Schlägt der Versand fehl, wird nicht gelöscht, und der nächste Lauf versucht es erneut. Dann steht im Log: „Export vor der Löschung von Veranstaltung N fehlgeschlagen: …“. Ist der Mailversand dauerhaft kaputt, bleiben diese Veranstaltungen dauerhaft bestehen.
+- Es gibt keine Warnmail an die Nutzer, keinen Papierkorb und keine Wiederherstellung außer über ein [Backup](backup-and-update.md).
+- Die Frist von einem Jahr ist fest eingebaut, es gibt keine Einstellung dafür. Wer eine Veranstaltung dauerhaft behalten will, ruft sie regelmäßig auf.
+
+## Betrieb
+
+- **Healthcheck:** Das Image prüft alle 30 Sekunden per HTTP auf `127.0.0.1:8080`, ob die Startseite antwortet. Der Status steht in `docker compose ps`.
+- **Neustart:** Der Server hält einen Zähler für Änderungen im Speicher (für die Live-Aktualisierung). Nach einem Neustart setzt er sich zurück. Das ist unkritisch: Offene Browser laden dann einmal neu.
+- **Last:** Der Server verarbeitet Anfragen in Threads, aber alle Datenbankzugriffe laufen nacheinander unter einer Sperre. Das reicht für viele gleichzeitige Nutzer einer Veranstaltung. Für sehr viele parallele Veranstaltungen ist die App nicht gedacht.
+- **Größenlimits:** normale Anfragen bis 1 MB, Import bis 6 MB.
+- **Datenschutz:** Der Server speichert keine Benutzerkonten. Gespeichert werden Zugangscodes (Bearbeiten-Link nur als Hash, Lese-Link zusätzlich im Klartext), optional eine E-Mail-Adresse je Veranstaltung und die Veranstaltungsdaten. Die Adresse dient nur dem Export vor der Löschung und wird mit der Veranstaltung gelöscht.
+
+## Fehlersuche
+
+| Meldung oder Symptom | Ursache und Abhilfe |
+|---|---|
+| „Anlegen ist deaktiviert (CREATE_SECRET nicht gesetzt).“ | `CREATE_SECRET` in der `.env` setzen, Container neu starten. |
+| „E-Mail-Versand ist nicht konfiguriert. Veranstaltungen können nicht angelegt werden.“ | `SMTP_HOST` (und die übrigen SMTP-Variablen) setzen. |
+| „Geheimwort falsch.“ | Eingabe stimmt nicht mit `CREATE_SECRET` überein. Die Antwort kommt absichtlich verzögert. |
+| „Tageslimit für neue Veranstaltungen erreicht.“ | `MAX_EVENTS_PER_DAY` erhöhen oder 24 Stunden warten. |
+| „Die E-Mail konnte nicht gesendet werden.“ | SMTP-Server, Port, Zugangsdaten oder STARTTLS prüfen (siehe [E-Mail-Versand](installation-and-configuration.md#e-mail-versand)). Die genaue Ursache schreibt der Server beim Anlegen **nicht** ins Log. Zum Eingrenzen zeitweise `MAIL_MODE=log` ohne `SMTP_HOST` verwenden, um zu sehen, ob alles andere funktioniert. |
+| „Zugang ungültig. Bitte den Link aus deiner E-Mail verwenden.“ | Der Code ist falsch, gesperrt (`revoke`), als Lese-Link ersetzt oder die Veranstaltung ist gelöscht. Mit `events` und `token` prüfen. |
+| Links in Mails zeigen auf `localhost` | `BASE_URL` falsch (siehe [Konfiguration](installation-and-configuration.md#konfiguration)). |
+| Container ist `unhealthy` | `docker compose logs app` ansehen. Meist ein Startfehler, etwa fehlende Schreibrechte auf `/data` (Bind-Mount, UID 1000). |
+| Nach einem Update zeigt der Browser die alte Oberfläche | Die App lädt die Oberfläche online immer frisch vom Server. Bleibt eine alte Fassung sichtbar, Seite hart neu laden und prüfen, ob ein Proxy oder CDN davor Antworten zwischenspeichert. Der Server sendet keine `Cache-Control`-Header für die Oberfläche. |
+| Der Import einer Datei schlägt fehl | Die Meldung nennt die Stelle (zum Beispiel ein Datum außerhalb des Zeitraums). Dateien bis 5 MB. Dateien aus einer neueren Version werden abgelehnt. |
+
+## Bekannte Grenzen
+
+- Der Lese-Link lässt sich jederzeit im Teilen-Dialog wieder anzeigen oder ersetzen. Der **Bearbeiten-Link** wird nur als Hash gespeichert. Wer ihn verloren hat, braucht den Betreiber (`token <id> write`) oder eine Exportdatei.
+- Es gibt keine Benutzerkonten. Wer einen Bearbeiten-Link hat, hat volle Rechte.
+- Die Aktualisierung zwischen mehreren Nutzern ist eine Abfrage alle 3 Sekunden, kein Echtzeit-Abgleich.
+- Der Betrieb unter einem Unterpfad (`/plan/`) wird nicht unterstützt, siehe [Reverse-Proxy](reverse-proxy.md#anforderungen-an-den-proxy).
+- Genau eine Instanz je Datenbank, keine Hochverfügbarkeit.
+
+## Siehe auch
+
+- [Installation und Konfiguration](installation-and-configuration.md)
+- [Backup und Update](backup-and-update.md)
+- [Reverse-Proxy](reverse-proxy.md)

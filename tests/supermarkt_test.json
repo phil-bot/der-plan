@@ -1,0 +1,258 @@
+{
+  "categories": {
+    "obst_gemuese": {
+      "name": "Obst & Gemüse",
+      "sortOrder": 1
+    },
+    "backwaren": {
+      "name": "Backwaren & Brot",
+      "sortOrder": 2
+    },
+    "molkerei_kuehlung": {
+      "name": "Kühlregal: Milchprodukte & Eier",
+      "sortOrder": 3
+    },
+    "fleisch_fisch": {
+      "name": "Fleisch, Fisch & Vegane Alternativen",
+      "sortOrder": 4
+    },
+    "trockensortiment": {
+      "name": "Nudeln, Reis & Getreide",
+      "sortOrder": 5
+    },
+    "konserven": {
+      "name": "Konserven, Gläser & Feinkost",
+      "sortOrder": 6
+    },
+    "backen_gewuerze": {
+      "name": "Backzutaten, Gewürze & Öle",
+      "sortOrder": 7
+    },
+    "fruehstueck_aufstriche": {
+      "name": "Frühstück & Aufstriche",
+      "sortOrder": 8
+    },
+    "snacks_suesses": {
+      "name": "Snacks, Nüsse & Süßwaren",
+      "sortOrder": 9
+    },
+    "getraenke": {
+      "name": "Getränke",
+      "sortOrder": 10
+    },
+    "tiefkuehl": {
+      "name": "Tiefkühlkost",
+      "sortOrder": 11
+    },
+    "haushalt": {
+      "name": "Haushalt & Sonstiges",
+      "sortOrder": 12
+    },
+    "sonstiges": {
+      "name": "Sonstiges",
+      "sortOrder": 99
+    }
+  },
+  "unitConversions": {
+    "kg": {
+      "to": "g",
+      "factor": 1000
+    },
+    "l": {
+      "to": "ml",
+      "factor": 1000
+    },
+    "el": {
+      "to": "ml",
+      "factor": 15
+    },
+    "tl": {
+      "to": "ml",
+      "factor": 5
+    },
+    "prise": {
+      "to": "g",
+      "factor": 1
+    },
+    "messerspitze": {
+      "to": "g",
+      "factor": 0.5
+    },
+    "tasse": {
+      "to": "ml",
+      "factor": 250
+    },
+    "becher": {
+      "to": "g",
+      "factor": 200
+    },
+    "dose": {
+      "to": "g",
+      "factor": 400
+    },
+    "glas": {
+      "to": "g",
+      "factor": 350
+    },
+    "packung": {
+      "to": "g",
+      "factor": 250
+    },
+    "päckchen": {
+      "to": "g",
+      "factor": 15
+    },
+    "bund": {
+      "to": "g",
+      "factor": 30
+    },
+    "zehe": {
+      "to": "stk",
+      "factor": 0.1
+    },
+    "scheibe": {
+      "to": "g",
+      "factor": 25
+    }
+  },
+  "products": {
+    "mehl": {
+      "name": "Mehl",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 0.6,
+      "units": [
+        "g",
+        "kg",
+        "EL",
+        "TL",
+        "Tasse"
+      ]
+    },
+    "butter": {
+      "name": "Butter",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 0.91,
+      "pieceWeight": 250,
+      "units": [
+        "g",
+        "kg",
+        "EL",
+        "TL"
+      ]
+    },
+    "reibekäse": {
+      "name": "Reibekäse",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "density": 0.45,
+      "units": [
+        "g",
+        "kg"
+      ]
+    },
+    "zwiebel": {
+      "name": "Zwiebel",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 80,
+      "units": [
+        "Stück",
+        "g"
+      ]
+    },
+    "müllbeutel": {
+      "name": "Müllbeutel",
+      "categoryId": "haushalt",
+      "unit": "stk",
+      "units": [
+        "Stück",
+        "Pck."
+      ]
+    },
+    "apfel": {
+      "name": "Apfel",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 180,
+      "units": [
+        "Stück",
+        "g"
+      ]
+    },
+    "milch": {
+      "name": "Milch",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "ml",
+      "units": [
+        "ml",
+        "l",
+        "Tasse"
+      ]
+    },
+    "knoblauch": {
+      "name": "Knoblauch",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 50,
+      "units": [
+        "Stück",
+        "Zehe",
+        "g"
+      ]
+    },
+    "gehackte tomaten": {
+      "name": "Gehackte Tomaten",
+      "categoryId": "konserven",
+      "unit": "g",
+      "density": 1.05,
+      "units": [
+        "g",
+        "Dose"
+      ]
+    },
+    "eis": {
+      "name": "Eis",
+      "categoryId": "tiefkuehl",
+      "unit": "ml",
+      "units": [
+        "ml",
+        "l"
+      ]
+    },
+    "eier": {
+      "name": "Eier",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "stk",
+      "pieceWeight": 60,
+      "units": [
+        "Stück"
+      ]
+    },
+    "salz": {
+      "name": "Salz",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "density": 1.2,
+      "units": [
+        "g",
+        "TL",
+        "Prise"
+      ]
+    },
+    "tomate": {
+      "name": "Tomate",
+      "categoryId": "obst_gemuese",
+      "unit": "stk",
+      "pieceWeight": 110
+    },
+    "kartoffel": {
+      "name": "Kartoffel",
+      "categoryId": "obst_gemuese",
+      "unit": "g",
+      "density": 0.7,
+      "pieceWeight": 100
+    }
+  }
+}

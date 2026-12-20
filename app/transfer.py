@@ -45,9 +45,10 @@ def export_event(conn, eid):
     meals = conn.execute("SELECT id, day, slot, description, details, link, cook_id, cook_group, recipe_id FROM meals WHERE event_id = ? "
                          "ORDER BY day, id", (eid,)).fetchall()
     meal_items = {}
-    for it in conn.execute("SELECT name, note, checked, meal_id FROM shopping_items WHERE event_id = ? "
+    for it in conn.execute("SELECT name, amount, unit, note, checked, meal_id FROM shopping_items WHERE event_id = ? "
                            "AND meal_id IS NOT NULL ORDER BY id", (eid,)):
-        meal_items.setdefault(it["meal_id"], []).append({"name": it["name"], "note": it["note"], "checked": bool(it["checked"])})
+        meal_items.setdefault(it["meal_id"], []).append({"name": it["name"], "amount": it["amount"], "unit": it["unit"], "note": it["note"],
+                                                       "checked": bool(it["checked"])})
 
     lists = conn.execute("SELECT id, name FROM wish_lists WHERE event_id = ? ORDER BY position, id", (eid,)).fetchall()
     lname = {l["id"]: l["name"] for l in lists}
@@ -88,8 +89,9 @@ def export_event(conn, eid):
             "cook_group": m["cook_group"] or "",
             "items": meal_items.get(m["id"], []),
         } for m in meals],
-        "shopping": [{"name": s["name"], "note": s["note"], "checked": bool(s["checked"])} for s in conn.execute(
-            "SELECT name, note, checked FROM shopping_items WHERE event_id = ? AND meal_id IS NULL ORDER BY id", (eid,))],
+        "shopping": [{"name": s["name"], "amount": s["amount"], "unit": s["unit"], "note": s["note"],
+                      "checked": bool(s["checked"])} for s in conn.execute(
+            "SELECT name, amount, unit, note, checked FROM shopping_items WHERE event_id = ? AND meal_id IS NULL ORDER BY id", (eid,))],
         "wish_lists": [l["name"] for l in lists],
         "wishes": [{
             "list": lname.get(w["list_id"]),
@@ -124,6 +126,11 @@ def _text(value, max_len, field):
 
 def _opt(value, max_len):
     return str(value or "").strip()[:max_len]
+
+
+def _amount(value):
+    """Menge eines Artikels: leer oder eine Zahl."""
+    return None if value in (None, "") else _num(value, "Menge", 0, 1000000)
 
 
 def _num(value, field, minimum, maximum):
@@ -297,8 +304,9 @@ def _import(conn, data, target=None):
         for i in _items(r, "items"):
             i = _entry(i, "items")
             amount = None if i.get("amount") is None else _num(i["amount"], "Menge", 0, 1000000)
-            conn.execute("INSERT INTO recipe_items (recipe_id, amount, unit, name) VALUES (?, ?, ?, ?)",
-                         (rids[rname], amount, _opt(i.get("unit"), 20), _text(i.get("name"), 150, "Zutat")))
+            conn.execute("INSERT INTO recipe_items (recipe_id, amount, unit, name, note) VALUES (?, ?, ?, ?, ?)",
+                         (rids[rname], amount, _opt(i.get("unit"), 20), _text(i.get("name"), 150, "Zutat"),
+                          _opt(i.get("note"), 150)))
     for c in _items(data, "shopping_checks"):
         c = _entry(c, "shopping_checks")
         conn.execute("INSERT OR REPLACE INTO shopping_checks (event_id, key, amount) VALUES (?, ?, ?)",
@@ -323,14 +331,16 @@ def _import(conn, data, target=None):
         conn.execute("UPDATE meals SET recipe_id = ? WHERE id = ?", (ref(m.get("recipe"), rids, "Rezept"), mid))
         for it in _items(m, "items"):
             it = _entry(it, "items")
-            conn.execute("INSERT INTO shopping_items (event_id, name, note, checked, meal_id) VALUES (?, ?, ?, ?, ?)",
-                         (eid, _text(it.get("name"), 150, "Artikel"), _opt(it.get("note"), 150),
-                          1 if it.get("checked") else 0, mid))
+            conn.execute("INSERT INTO shopping_items (event_id, name, amount, unit, note, checked, meal_id) "
+                         "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                         (eid, _text(it.get("name"), 150, "Artikel"), _amount(it.get("amount")), _opt(it.get("unit"), 20),
+                          _opt(it.get("note"), 150), 1 if it.get("checked") else 0, mid))
 
     for s in _items(data, "shopping"):
         s = _entry(s, "shopping")
-        conn.execute("INSERT INTO shopping_items (event_id, name, note, checked) VALUES (?, ?, ?, ?)",
-                     (eid, _text(s.get("name"), 150, "Artikel"), _opt(s.get("note"), 150), 1 if s.get("checked") else 0))
+        conn.execute("INSERT INTO shopping_items (event_id, name, amount, unit, note, checked) VALUES (?, ?, ?, ?, ?, ?)",
+                     (eid, _text(s.get("name"), 150, "Artikel"), _amount(s.get("amount")), _opt(s.get("unit"), 20),
+                      _opt(s.get("note"), 150), 1 if s.get("checked") else 0))
 
     for w in _items(data, "wishes"):
         w = _entry(w, "wishes")

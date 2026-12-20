@@ -15,7 +15,7 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       MAIL_MODE: ${MAIL_MODE:-}
     volumes:
-      - der-plan-data:/data     # Datenbank (Backup siehe README)
+      - der-plan-data:/data     # Datenbank (Backup siehe docs/operations/backup-and-update.md)
 
 volumes:
   der-plan-data:

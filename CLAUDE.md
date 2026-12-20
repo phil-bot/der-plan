@@ -18,7 +18,7 @@ Anweisungen für Claude (Claude Code und Chat) beim Arbeiten an diesem Repositor
 2. **Immer ganze Dateien ausgeben**, keine Diffs, keine Teiländerungen, keine Platzhalter wie „… Rest unverändert“. Das gilt für Chat und Artefakte.
 3. **Bei Unklarheit nachfragen**, statt lange zu überlegen oder zu raten. Klärende Fragen kommen vor der Antwort.
 4. Wenn Dateien oder Code benötigt werden und noch nicht vorliegen: zuerst um Upload oder Paste bitten und darauf warten.
-5. **Sprache:** Antworten, Code-Kommentare, Docstrings, Commit-Nachrichten, UI-Texte, Fehlermeldungen und Doku auf **Deutsch**. Bezeichner im Backend sind englisch, Dateinamen im Frontend (`js/views/*`, `js/ui/*`) deutsch.
+5. **Sprache:** Antworten, Code-Kommentare, Docstrings, Commit-Nachrichten, UI-Texte, Fehlermeldungen und Doku auf **Deutsch**. Bezeichner im Backend sind englisch, Dateinamen im Frontend (`js/views/*`, `js/ui/*`) deutsch. Ordner und Dateinamen unter `docs/` sind englisch, der Inhalt ist deutsch.
 6. **Datenbank-Änderungen und Migrationen:** keine Pauschalregel. Ob und wie ein bestehendes Schema angepasst wird, hängt von der Aufgabe ab und wird im Plan ausdrücklich angesprochen. Es existiert mindestens eine produktive Veranstaltung, deren Daten nicht verloren gehen dürfen.
 7. Nach Änderungen die Tests ausführen (siehe unten) und das Ergebnis nennen. Neue Funktionen bekommen Tests in `tests/`.
 8. Keine neuen Abhängigkeiten (Python-Pakete, npm, CDN-Einbindungen) ohne ausdrückliche Zustimmung.
@@ -51,22 +51,26 @@ app/
   main.py        HTTP-Server, Routing (@route), alle API-Endpunkte, Hintergrund-Löschung
   db.py          SQLite-Schema, Token-Verwaltung, Anlegen/Kopieren von Veranstaltungen
   costs.py       Kostenlogik (Cent-Rechnung, Faktor, Anwesenheitstage, Ausgleich, Fahrtkosten)
-  recipes.py     Rezepte, Hochrechnung auf Anwesende, zusammengezählte Einkaufsliste
+  recipes.py     Rezepte, Hochrechnung auf Anwesende, zusammengezählte Einkaufsliste (rechnet mit dem Katalog)
+  supermarkt.py  Produktkatalog: Namenssuche (Plural, Umlaute), Einheiten umrechnen, Kategorien, Vorschläge für das Frontend
   transfer.py    JSON-Export und -Import einer Veranstaltung (Formatversion VERSION)
   retention.py   Automatische Löschung nach 1 Jahr ohne Aufruf
   mail.py        SMTP-Versand (Anhänge möglich), MAIL_MODE=log
   cli.py         Betreiber-Kommandozeile
-  supermarkt.json  Daten für die Sortierung der Einkaufsliste
+  supermarkt.json  Produktkatalog (Kategorien, Einheiten-Umrechnung, Produkte), vom Betreiber erweiterbar, wird bei Änderung neu gelesen
 static/
   index.html     einzige HTML-Seite (Startseite und Veranstaltung)
   sw.js          Service Worker (Shell-Cache, nie API)
   css/           tokens, layout, controls, components, views, themes
   js/core/       config (TOKEN, TABS, SLOTS), dom (Helfer, api, act, Icons), datum, refresh
-  js/ui/         wiederverwendbare UI-Teile (formulare, karte, personen, teilen, faktor, farben, installieren, verlauf mit Seitenmenü)
+  js/ui/         wiederverwendbare UI-Teile (formulare, karte, personen, teilen, faktor, farben, installieren, katalog mit Vorschlagslisten, verlauf mit Seitenmenü)
   js/views/      ein Tab je Datei (kosten, einkauf, essen, listen, anwesenheit, planung, einstellungen)
   js/app.js      Tabs, Rendering, Start (Anlegen/Import), Kopfzeile, Fußzeile im Seitenmenü
 tests/           test_api.py (Server im Thread, temporäre DB), test_costs.py (reine Logik)
-docs/ANLEITUNG.md  ausführliche Anleitung (Zugang, Funktionen, Aufbewahrung, CLI)
+docs/            Dokumentation nach Zielgruppe (Einstieg: docs/README.md)
+  guide/         Anleitung für Nutzer, je Thema eine Datei (Zugang, Teilnehmer, Kosten, Essen, Listen, Zimmer, Fahrten, Export/Löschung, App)
+  operations/    Betrieb: Installation und Konfiguration, Reverse-Proxy (Traefik), Backup und Update, Wartung und CLI
+  development/   Architektur, Datenmodell, API, Frontend, Tests und Release
 demo-import.json   anonymisierte Beispieldaten für den Import
 .github/workflows/docker-publish.yml  Tests, Image-Build, Release
 ```
@@ -82,6 +86,7 @@ demo-import.json   anonymisierte Beispieldaten für den Import
 - **Teilnehmer-Faktor** (`participants.factor`): 0 bis 9 in 0,25er-Schritten (Kind, Kleinkind, Familie usw.). Faktor 0 (Baby, Tier) wird nur aufgezählt und fließt in keine Berechnung ein (Preis, Betten, Essen). Der Faktor gilt immer bei Kosten und bei der Hochrechnung der Rezepte.
 - **Schema:** `SCHEMA` in `db.py` (`CREATE TABLE IF NOT EXISTS`). Für bestehende Datenbanken ergänzt `add_missing_columns` fehlende Spalten per `ALTER TABLE`. Was bei Schema-Änderungen zu tun ist, siehe Arbeitsregel 6.
 - **Export/Import:** `transfer.py` arbeitet mit Namen statt IDs, enthält keine Links und keine E-Mail-Adresse. Alte Exportdateien müssen importierbar bleiben (siehe Test `test_old_export_without_details_still_imports`). Bei Formatänderungen `VERSION` beachten. Import ist alles oder nichts.
+- **Produktkatalog:** Zutaten in Rezepten und Einkaufsartikel (`shopping_items`) müssen im Katalog stehen (`catalog_name`, `catalog_unit` in `main.py`). Gespeichert wird die Katalog-Schreibweise, Einheiten werden vereinheitlicht. Bereits gespeicherte, unveränderte Namen und Einheiten bleiben erlaubt (Bestandsschutz), der Import prüft nichts. Die Einkaufsliste rechnet Zutaten in die Katalog-Einheit um (`supermarkt.convert`) und liefert zu jeder Zeile `category` (Zeilen ohne Treffer: „Nicht im Katalog“, zuletzt). Die Namenssuche steht doppelt im Backend (`supermarkt.find`) und im Frontend (`katalog.js`), beide müssen gleich bleiben.
 - **Standardlisten** für neue Veranstaltungen: „Mitbringsel“ und „Spiele“ (`DEFAULT_LISTS`).
 
 ## Sicherheit und Datenschutz
@@ -96,9 +101,9 @@ demo-import.json   anonymisierte Beispieldaten für den Import
 
 - **Keine ES-Module.** Alle Skripte sind klassische `<script>`-Tags mit `"use strict"` und teilen sich den globalen Scope. Die **Reihenfolge in `index.html` ist wichtig** (core, ui, views, zuletzt `app.js`).
 - **Neue Datei im Frontend** muss an zwei Stellen eingetragen werden: `<script>`/`<link>` in `static/index.html` **und** die Liste `SHELL` in `static/sw.js`.
-- **Service Worker:** Bei jeder Änderung an Dateien in `static/` die Konstante `CACHE` in `sw.js` hochzählen (`der-plan-shell-vNN`), sonst sehen Nutzer alte Stände. API-Aufrufe werden nie gecacht.
+- **Service Worker:** Bei jeder Änderung an Dateien in `static/` die Konstante `CACHE` in `sw.js` hochzählen (`der-plan-shell-vNN`), sonst bleibt der Offline-Bestand alt. Der Service Worker holt Dateien zuerst vom Netz und nutzt den Cache nur offline. API-Aufrufe werden nie gecacht.
 - **Tabs:** Definiert in `core/config.js` (`TABS`), Icons und Renderer in `app.js` (`TAB_ICONS`, `RENDERERS`). Ein neuer Tab braucht Eintrag, Icon, Renderer und Datei in `js/views/`.
-- **API-Aufrufe** über `api()` (liest) und `act()` (schreibt und lädt neu) aus `core/dom.js`. Zugangs-Token und Basis-Pfad kommen aus `core/config.js`.
+- **API-Aufrufe** über `api()` (wirft bei Fehlern) und `act()` (wie `api()`, zeigt Fehler zusätzlich als Hinweis) aus `core/dom.js`. Keine von beiden lädt neu, die Ansicht rendert sich nach dem Speichern selbst. Zugangs-Token und Basis-Pfad kommen aus `core/config.js`.
 - **Nur-Lesen-Rolle:** `renderView` deaktiviert alle Bedienelemente, außer sie tragen `data-allow-read` (bzw. `data-goto`, `data-meal`). Neue Bedienelemente müssen mit Lese-Link geprüft werden.
 - **Live-Aktualisierung** nur in `LIVE_TABS` (Einkauf, Listen) per Revision-Abfrage alle 3 Sekunden. Es wird nie etwas ersetzt, während jemand tippt, ein Dialog offen ist oder ungespeicherte Eingaben existieren (`refreshIfIdle`, `hasUnsavedInput`). Neue Formulare und Bearbeiten-Modi müssen dazu passen.
 - **Mobil zuerst:** Kein Zoom beim Fokus in Eingabefelder, bei schmalem Display werden Tab-Beschriftungen ausgeblendet (nur Icon). Theme (hell/dunkel) läuft über CSS-Variablen in `tokens.css` und `themes.css`.
@@ -107,7 +112,7 @@ demo-import.json   anonymisierte Beispieldaten für den Import
 ## Tests
 
 - `tests/test_costs.py`: reine Logik der Kostenverteilung (Cent-Summen, Anwesenheitstage, Ausgleich).
-- `tests/test_api.py`: startet den echten Server in einem Thread mit temporärer Datenbank (`CREATE_SECRET=geheim`, `MAIL_MODE=log`, Mails werden abgefangen). Jeder Test legt seine Daten selbst an, es gibt keine Seed-Daten. Neue Tests als `test_...`-Funktion in dieselbe Datei; sie werden automatisch ausgeführt.
+- `tests/test_api.py`: startet den echten Server in einem Thread mit temporärer Datenbank (`CREATE_SECRET=geheim`, `MAIL_MODE=log`, Mails werden abgefangen). Es gibt eine gemeinsame Test-Veranstaltung (Anna und Ben in der Gruppe „Anna & Ben“, Carla, David) mit Bearbeiten- und Lese-Code; darüber hinaus legt jeder Test seine Daten selbst an und benennt sie eindeutig. Die App selbst legt keine Beispieldaten an. Neue Tests als `test_...`-Funktion in dieselbe Datei; sie werden automatisch ausgeführt.
 - Die CI führt beide Dateien aus, bevor das Image gebaut wird. Ein roter Test blockiert das Veröffentlichen.
 
 ## Release und CI
@@ -119,5 +124,16 @@ demo-import.json   anonymisierte Beispieldaten für den Import
 
 ## Dokumentation
 
-- `README.md` bleibt kurz (Überblick, Installation, Update, Tests). Ausführliches gehört nach `docs/`.
-- Ändert sich Verhalten, das Nutzer sehen (Zugang, Aufbewahrung, Export/Import, Teilen), die Anleitung im selben Zug mitziehen.
+- `README.md` bleibt kurz (Überblick, Installation, Update, Tests, Verzeichnis der Doku). Ausführliches gehört nach `docs/`, Einstieg ist `docs/README.md`.
+- Die Doku wird **im selben Zug** wie die Änderung angepasst:
+
+| Änderung | Datei |
+|---|---|
+| Sichtbares Verhalten (Funktion, Text, Ablauf) | passende Datei in `docs/guide/` |
+| Umgebungsvariable, Docker, Proxy, Backup, Update, CLI, Fehlermeldungen des Servers | `docs/operations/` |
+| Neue oder geänderte Route | `docs/development/api.md` |
+| Neue Tabelle oder Spalte, Export-Format | `docs/development/data-model.md` |
+| Neue Datei oder Konvention im Frontend | `docs/development/frontend.md` |
+| Neue Regel für Mitwirkende | `CLAUDE.md` |
+
+- Die Doku beschreibt den Stand des Codes. Aussagen, die sich nicht am Code belegen lassen, gehören nicht hinein.

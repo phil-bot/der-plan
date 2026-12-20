@@ -81,7 +81,7 @@ function recipeInfo(meal, recipe) {
       <ul class="list">${meal.ingredients.map((i) => `<li>${esc(i.name)}</li>`).join("")}</ul>`;
   else
     body = `<p class="muted">Für ${fmtNum(Math.round(meal.persons * 100) / 100)} Personen (mit Faktor)</p>
-      <ul class="list">${meal.ingredients.map((i) => `<li><span class="main">${esc(i.name)}${i.quantity ? ` <span class="muted">· ${esc(i.quantity)}</span>` : ""}</span></li>`).join("")}</ul>`;
+      <ul class="list">${meal.ingredients.map((i) => `<li><span class="main">${esc(i.name)}${i.quantity ? ` <span class="muted">· ${esc(i.quantity)}</span>` : ""}${i.note ? ` <span class="muted">· ${esc(i.note)}</span>` : ""}</span></li>`).join("")}</ul>`;
   return `${body}
     ${recipe.details ? markdown(recipe.details) : ""}
     ${recipe.link ? `<p><a href="${esc(recipe.link)}" target="_blank" rel="noopener">Zum Rezept</a></p>` : ""}`;
@@ -158,12 +158,15 @@ function openMealDialog(view, { meal, day, slot, days, people, recipes }) {
     };
   dlg.showModal();
 }
-const ingredientInputs = (i = {}) => `<div class="row nowrap" data-ing>
-    <label class="mini">Menge <input data-f="amount" inputmode="decimal" value="${fmtNum(i.amount ?? null)}"></label>
-    <label class="mini">Einheit <input data-f="unit" maxlength="20" list="units" value="${esc(i.unit || "")}"></label>
-    <label>Zutat <input data-f="name" maxlength="150" value="${esc(i.name || "")}"></label>
-    <button type="button" class="btn danger icon" data-ing-del aria-label="Zutat entfernen" title="Entfernen">${icon("trash")}</button>
-  </div>`;
+// Zutat: dieselben Felder wie in der Einkaufsliste (Produkt, Menge, Einheit, Notiz), hier aber kompakt in einer
+// Zeile, weil im Editor viele Zutaten untereinander stehen. Die Notiz klappt per Knopf auf.
+const ingredientInputs = (i = {}) =>
+  productRow(
+    i,
+    `<button type="button" class="btn danger icon" data-ing-del aria-label="Zutat entfernen" title="Entfernen">${icon("trash")}</button>`,
+    false,
+    true,
+  );
 function recipeCard(recipes) {
   const r =
     recipes.find((x) => x.id === editingRecipe) ||
@@ -177,10 +180,10 @@ function recipeCard(recipes) {
         <label class="mini">Für Personen <input name="persons" inputmode="decimal" required value="${fmtNum(r.persons)}"></label>
       </div>
       <div>
+        <div class="pz-head" aria-hidden="true"><span>Produkt</span><span>Menge</span><span>Einheit</span></div>
         <div id="ingredients">${r.items.map(ingredientInputs).join("")}</div>
         <button type="button" class="btn ghost" id="ingAdd">+ Zutat hinzufügen</button>
       </div>
-      <datalist id="units">${["g", "kg", "ml", "l", "Stück", "EL", "TL", "Pck.", "Prise"].map((u) => `<option value="${u}">`).join("")}</datalist>
       <div class="row"><label>Link (https://) <input name="link" type="url" maxlength="500" value="${esc(r.link)}"></label></div>
       <div class="row"><label>Beschreibung <textarea name="details" rows="3" maxlength="2000">${esc(r.details)}</textarea></label></div>
       ${
@@ -220,7 +223,7 @@ function wireRecipes(view, recipes) {
   const wireDel = () =>
     form
       .querySelectorAll("[data-ing-del]")
-      .forEach((b) => (b.onclick = () => b.closest("[data-ing]").remove()));
+      .forEach((b) => (b.onclick = () => b.closest("[data-pz]").remove()));
   wireDel();
   $("#ingAdd").onclick = () => {
     $("#ingredients").insertAdjacentHTML("beforeend", ingredientInputs());
@@ -229,15 +232,8 @@ function wireRecipes(view, recipes) {
   if ($("#recipeCancel")) $("#recipeCancel").onclick = () => open(null);
   form.onsubmit = async (ev) => {
     ev.preventDefault();
-    const items = [...form.querySelectorAll("[data-ing]")]
-      .map((row) =>
-        Object.fromEntries(
-          [...row.querySelectorAll("[data-f]")].map((i) => [
-            i.dataset.f,
-            i.value.trim(),
-          ]),
-        ),
-      )
+    const items = [...form.querySelectorAll("[data-pz]")]
+      .map(rowData)
       .filter((i) => i.name || i.amount);
     const isNew = editingRecipe === "new";
     const ok = await quiet(
@@ -272,6 +268,7 @@ async function essen(view) {
     api("GET", "/meals"),
     api("GET", "/participants"),
     api("GET", "/recipes"),
+    loadCatalog(),
   ]);
   view.innerHTML = `
   <section class="card calendar-wrap" aria-label="Essensplan als Kalender">

@@ -71,6 +71,27 @@ Der Server löscht Veranstaltungen, die **ein Jahr lang nicht aufgerufen** wurde
 | Nach einem Update zeigt der Browser die alte Oberfläche | Seite neu laden. Die Oberfläche ist zwischengespeichert und wird bei einer neuen Version ersetzt. |
 | Der Import einer Datei schlägt fehl | Die Meldung nennt die Stelle (zum Beispiel ein Datum außerhalb des Zeitraums). Dateien bis 5 MB. Dateien aus einer neueren Version werden abgelehnt. |
 
+## Produktkatalog erweitern
+
+Zutaten und Einkaufsartikel kommen aus `app/supermarkt.json` (siehe [Katalog](../guide/meals-and-shopping.md#katalog)). Die Datei besteht aus drei Teilen:
+
+| Teil | Inhalt |
+|---|---|
+| `categories` | Abteilungen mit `name` und `sortOrder` (Reihenfolge in der Einkaufsliste). |
+| `unitConversions` | Einheit (`kg`, `el`, `dose` …) mit `to` (`g`, `ml` oder `stk`) und `factor`. |
+| `products` | Schlüssel (klein geschrieben) mit `name`, `categoryId`, `unit` (`g`, `ml` oder `stk`), `units` (erlaubte Einheiten), optional `density` (g je ml) und `pieceWeight` (g je Stück). |
+
+Der Server liest die Datei bei jeder Änderung neu ein, ein Neustart ist nicht nötig. Ist die Datei gerade fehlerhaft, bleibt der letzte gültige Stand aktiv und der Fehler steht im Log. Im Docker-Image liegt die Datei unter `/app/app/supermarkt.json`. Ohne neues Image lässt sie sich als Bind-Mount ersetzen:
+
+```yaml
+volumes:
+  - ./supermarkt.json:/app/app/supermarkt.json:ro
+```
+
+`units` ist eine Liste der Einheiten, in denen man das Produkt erfassen darf, zum Beispiel `"units": ["g", "kg", "EL", "TL", "Tasse"]`. Die erste ist die Vorgabe in der Auswahl. Erlaubt sind die Einheiten aus `unitConversions` sowie `g`, `ml` und `stk` (Schreibweisen wie „Stück“, „Pck.“ oder „EL“ gehen auch). Unbekannte Einträge werden ignoriert. Fehlt `units`, greift eine Automatik: die Einheit des Produkts samt `kg` oder `l`, Stück mit `pieceWeight` und ml, l, EL, TL, Tasse mit `density`. Dose, Glas, Becher, Pck., Päckchen, Bund, Scheibe, Prise und Messerspitze gibt es nur über `units`.
+
+Namen sollten im Singular stehen oder so, wie man sie im Rezept schreibt. Mehrzahl und Einzahl findet die App selbst. Namen müssen eindeutig sein.
+
 ## Bekannte Grenzen
 
 - Der Lese-Link lässt sich jederzeit im Teilen-Dialog wieder anzeigen oder ersetzen. Der **Bearbeiten-Link** wird nur als Hash gespeichert. Wer ihn verloren hat, braucht den Betreiber (`token <id> write`) oder eine Exportdatei.

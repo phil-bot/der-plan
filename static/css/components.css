@@ -443,3 +443,6 @@ dialog.closing::backdrop { animation: fade-out 0.16s ease-in forwards; }
 @media (prefers-reduced-motion: reduce) {
   dialog, dialog::backdrop, #installHint, .seg-thumb, .seg-opt span { animation: none !important; transition: none !important; }
 }
+
+/* Einkaufsliste nach Supermarkt-Abteilungen */
+.shop-group h3 { margin: var(--gap-l) 0 2px; font-size: var(--fs-s); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }

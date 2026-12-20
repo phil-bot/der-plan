@@ -21,7 +21,7 @@ Rezepte legt man unter **Essen** an. Ein Rezept hat:
 |---|---|
 | Name | Pflicht, innerhalb der Veranstaltung eindeutig. |
 | Für Personen | Für wie viele Personen die Zutatenmengen gelten. |
-| Zutaten | Menge, Einheit und Name (bis zu 100 Zutaten). Die Menge darf leer sein. |
+| Zutaten | Produkt, Menge, Einheit und Notiz (bis zu 100 Zutaten). Das Produkt muss im [Katalog](#katalog) stehen, die Einheit muss zum Produkt passen. Menge und Notiz dürfen leer sein. Die Notiz („gesiebt“, „fein gewürfelt“) erscheint beim Gericht und in der Einkaufsliste. Im Editor steht jede Zutat in einer Zeile; die Notiz klappt man mit dem Notiz-Symbol neben dem Papierkorb auf (das Symbol ist hervorgehoben, wenn eine Notiz drinsteht). |
 | Link | Optional, muss mit `http://` oder `https://` beginnen. |
 | Beschreibung | Optional. Einfaches Markdown wird dargestellt (Überschriften mit `#`, Listen, **fett**, *kursiv*, `Code`, Links). |
 
@@ -36,6 +36,18 @@ Die Menge einer Zutat für ein Gericht ergibt sich aus:
 Beispiel: Ein Rezept für 4 Personen mit 400 g Nudeln, gekocht für 6 Mitessende mit Faktor 1, braucht 600 g.
 
 Die Anzeige rundet sinnvoll: Gramm, Milliliter, „Stück“ und „Pck.“ werden aufgerundet. Ab 1000 g wird in kg, ab 1000 ml in l umgerechnet.
+
+### Katalog
+
+Zutaten und Einkaufsartikel stammen aus einem Produktkatalog (`app/supermarkt.json`). Er legt für jedes Produkt Name, Supermarkt-Abteilung und Einheit fest und enthält Angaben zum Umrechnen.
+
+- Beim Tippen schlägt die App Produkte aus dem Katalog vor. Ein Name, der nicht im Katalog steht, wird nicht gespeichert (Meldung „steht nicht im Katalog“). Das gilt auch für Artikel in der Einkaufsliste.
+- Auch Mehrzahl und Einzahl werden erkannt („Zwiebeln“ findet „Zwiebel“, „Ei“ findet „Eier“). Gespeichert wird immer die Schreibweise des Katalogs.
+- **Eine Eingabezeile für alles:** Rezept-Editor und Einkaufsliste benutzen dieselbe Zeile: Produkt, Menge, Einheit, Notiz. Im Rezept-Editor ist sie kompakt (eine Zeile, Notiz zum Aufklappen), weil dort viele Zutaten gleichzeitig offen sind.
+- **Einheiten je Produkt:** Die Auswahl zeigt nur die Einheiten, die der Katalog für das gewählte Produkt vorsieht, die erste ist die Vorgabe. Bei Mehl sind das zum Beispiel g, kg, EL, TL und Tasse, „150 Stangen Mehl“ geht also nicht. Der Server prüft das beim Speichern und nennt die möglichen Einheiten. Ohne Menge entfällt die Einheit. Eine leere Einheit zählt als Stück, wenn Stück für das Produkt erlaubt ist.
+- Steht im Katalog bei einem Produkt keine Liste, gilt eine Automatik: die Einheit des Produkts samt kg oder l, Stück mit Stückgewicht und Volumen (ml, l, EL, TL, Tasse) mit Dichte.
+- **Bestehende Daten bleiben erhalten:** Zutaten und Artikel, die schon vor dem Katalog gespeichert wurden, dürfen unverändert bleiben, auch wenn sie dort fehlen. Sie erscheinen in der Einkaufsliste unter „Nicht im Katalog“. Ändert man Produkt oder Einheit, gilt wieder der Katalog. Beim Import wird nichts geprüft.
+- Fehlt ein Produkt, muss es im Katalog ergänzt werden (siehe [Produktkatalog erweitern](../operations/maintenance-and-cli.md#produktkatalog-erweitern)).
 
 ### Wer isst mit?
 
@@ -56,8 +68,10 @@ Sonderfälle:
 
 Die Einkaufsliste besteht aus zwei Teilen, die zusammen angezeigt werden:
 
-1. **Eigene Artikel:** Man trägt Artikel mit optionaler Notiz oder Menge direkt ein. Der Stift öffnet das Bearbeiten (dort auch Löschen). Artikel, die zu einem Gericht gehören, tragen den Hinweis „aus Essen“.
-2. **Zutaten aus Rezepten:** Sie entstehen automatisch aus allen Gerichten mit Rezept. Gleiche Zutaten (gleicher Name und gleiche Einheit) werden **zusammengezählt**, und der Hinweis „aus Rezept“ nennt die beteiligten Rezepte. Kilogramm und Liter werden dafür in Gramm und Milliliter umgerechnet. Esslöffel (EL) und Teelöffel (TL) werden für bekannte Zutaten wie Mehl, Zucker oder Öl in Gramm oder Milliliter umgerechnet, damit sie sich mit anderen Angaben zusammenzählen lassen.
+1. **Eigene Artikel:** Produkt aus dem Katalog, optional Menge, Einheit und Notiz. Eigene Artikel bleiben eigene Zeilen, sie werden nicht mit den Zutaten aus Rezepten zusammengezählt und lassen sich einzeln ändern und löschen. Beim Umstieg auf die neuen Felder wurden alte Notizen wie „500 g“ oder „6“ einmalig in Menge und Einheit übernommen, wenn das Produkt im Katalog steht und die Einheit passt. Andere Notizen („2 Kisten“) blieben Notiz. Der Stift öffnet das Bearbeiten (dort auch Löschen). Artikel, die zu einem Gericht gehören, tragen den Hinweis „aus Essen“.
+2. **Zutaten aus Rezepten:** Sie entstehen automatisch aus allen Gerichten mit Rezept. Gleiche Zutaten (gleicher Name und gleiche Einheit) werden **zusammengezählt**, und der Hinweis „aus Rezept“ nennt die beteiligten Rezepte. Dazu werden alle Mengen in die Einheit des Produkts im [Katalog](#katalog) umgerechnet (Gramm, Milliliter oder Stück): Kilogramm und Liter, Löffel, Tassen, Dosen und so weiter. Von Volumen auf Gewicht rechnet die App mit der Dichte des Produkts, von Stück auf Gewicht mit dem Stückgewicht. Beispiel: 1 EL Mehl, 200 g Mehl und 0,5 kg Mehl ergeben 709 g Mehl, 2 Zwiebeln und 100 g Zwiebel ergeben 4 Stück (aufgerundet). Lässt sich eine Angabe nicht umrechnen (zum Beispiel Stück bei einem Produkt ohne Stückgewicht), bleibt sie als eigene Zeile stehen.
+
+   Die ganze Liste ist nach den **Abteilungen des Supermarkts** gruppiert (Obst und Gemüse, Backwaren, Kühlregal und so weiter, in dieser Reihenfolge). Erledigte Einträge stehen in ihrer Gruppe unten. Eigene Artikel sortieren sich über ihren Namen in dieselben Gruppen ein, Einträge ohne Katalog-Treffer stehen am Ende.
 
 Zum Abhaken tippt man das Kästchen an. Erledigte Einträge rutschen nach unten. Bei Rezept-Zutaten gilt der Haken nur, solange die Menge nicht steigt: Wächst die benötigte Menge (zum Beispiel weil jemand später abreist), wird der Haken entfernt, damit nichts vergessen wird. Ist die Anwesenheit noch nicht eingetragen, steht bei der Zutat „Menge unvollständig, Anwesenheit fehlt“.
 

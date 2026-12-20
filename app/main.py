@@ -19,6 +19,7 @@ from pathlib import Path
 from urllib.parse import urlparse, unquote
 
 from app import mail, retention, transfer
+from app import supermarkt
 from app.recipes import meal_persons, recipes_list, scaled, amount_text, shopping_ingredients
 from app.costs import balances, expense_shares, settle, participants_json, places, ride_shares
 from app.db import (connect, resolve, new_token, create_event, copy_structure, touch_event, read_link_token,
@@ -537,13 +538,63 @@ def delete_category(ctx, match):
 
 
 # ---------- Einkauf ----------
-SHOP_SQL = ("SELECT s.id, s.name, s.note, s.checked, s.meal_id, m.day AS meal_day, m.slot AS meal_slot, "
+SHOP_SQL = ("SELECT s.id, s.name, s.amount, s.unit, s.note, s.checked, s.meal_id, m.day AS meal_day, m.slot AS meal_slot, "
             "m.description AS meal_description FROM shopping_items s "
             "LEFT JOIN meals m ON m.id = s.meal_id WHERE s.event_id = ? ORDER BY s.checked, s.id")
 
 
 def shopping_list(conn, eid):
-    return rows(conn, SHOP_SQL, (eid,)) + shopping_ingredients(conn, eid)
+    """Eigene Artikel und Zutaten aus Rezepten, nach Kategorien des Katalogs gruppiert (erledigte nach unten)."""
+    items = rows(conn, SHOP_SQL, (eid,))
+    for it in items:
+        it["category"] = supermarkt.category(supermarkt.find(it["name"]))
+        it["quantity"] = amount_text(it["amount"], it["unit"])
+    items += shopping_ingredients(conn, eid)
+    items.sort(key=lambda x: (x["category"]["sort"], bool(x["checked"]), x["name"].casefold()))
+    return items
+
+
+def catalog_item(d, field, keep=frozenset()):
+    """Produkt, Menge und Einheit einer Eingabe prüfen, als (Name, Menge, Einheit).
+
+    Der Name muss im Katalog stehen und wird in dessen Schreibweise gespeichert. Mit Menge ist nur eine Einheit
+    erlaubt, die der Katalog für das Produkt vorsieht. Ohne Menge entfällt die Einheit.
+    keep: bereits gespeicherte (Name, Einheit)-Paare, klein geschrieben. Sie dürfen unverändert bleiben, auch wenn
+    sie nach dem Katalog nicht mehr passen (Bestandsschutz)."""
+    raw_name = text(d.get("name"), 150, field)
+    amount = d.get("amount")
+    amount = None if amount in (None, "") else number(amount, "Menge", 0, 1000000)
+    unit = str(d.get("unit") or "").strip()[:20]
+    product = supermarkt.find(raw_name)
+    if product:
+        name = product["name"]
+    elif raw_name.casefold() in {n for n, _ in keep}:
+        name = raw_name
+    else:
+        raise ApiError(400, f"„{raw_name}“ steht nicht im Katalog. Bitte einen Vorschlag aus der Liste wählen.")
+    if amount is None:
+        return name, None, ""
+    label = supermarkt.unit_label(unit)
+    if (raw_name.casefold(), unit.casefold()) in keep or (name.casefold(), unit.casefold()) in keep:
+        return name, amount, label if label is not None else unit
+    if product:
+        allowed = supermarkt.allowed_units(product)
+        if label == "" and "Stück" in allowed:
+            label = "Stück"
+        if label in allowed:
+            return name, amount, label
+        if not unit:
+            raise ApiError(400, f"Bitte für „{name}“ eine Einheit wählen: {', '.join(allowed)}.")
+        raise ApiError(400, f"„{name}“ gibt es nicht in der Einheit „{unit}“. Möglich: {', '.join(allowed)}.")
+    if label is None:
+        raise ApiError(400, f"Die Einheit „{unit}“ ist unbekannt. Bitte eine Einheit aus der Liste wählen.")
+    return name, amount, label
+
+
+@route("GET", r"/api/supermarkt")
+def catalog(ctx, _):
+    """Produktkatalog für die Vorschläge im Frontend."""
+    return supermarkt.suggestions()
 
 
 @route("PUT", r"/api/shopping/ingredient", write=True)
@@ -568,8 +619,9 @@ def shopping(ctx, _):
 @route("POST", r"/api/shopping", write=True)
 def add_shopping(ctx, _):
     d, conn, eid = ctx["body"], ctx["conn"], ctx["eid"]
-    conn.execute("INSERT INTO shopping_items (event_id, name, note) VALUES (?, ?, ?)",
-                 (eid, text(d.get("name"), 150, "Artikel"), str(d.get("note", "")).strip()[:150]))
+    name, amount, unit = catalog_item(d, "Artikel")
+    conn.execute("INSERT INTO shopping_items (event_id, name, amount, unit, note) VALUES (?, ?, ?, ?, ?)",
+                 (eid, name, amount, unit, str(d.get("note", "")).strip()[:150]))
     conn.commit()
     return shopping_list(conn, eid)
 
@@ -580,10 +632,14 @@ def update_shopping(ctx, match):
     cur = conn.execute("SELECT * FROM shopping_items WHERE id = ? AND event_id = ?", (int(match.group(1)), eid)).fetchone()
     if not cur:
         raise ApiError(404, "Nicht gefunden")
-    name = text(d["name"], 150, "Artikel") if "name" in d else cur["name"]
+    name, amount, unit = cur["name"], cur["amount"], cur["unit"]
+    if any(k in d for k in ("name", "amount", "unit")):
+        merged = {k: d[k] if k in d else cur[k] for k in ("name", "amount", "unit")}
+        name, amount, unit = catalog_item(merged, "Artikel", {(cur["name"].casefold(), cur["unit"].casefold())})
     note = str(d["note"]).strip()[:150] if "note" in d else cur["note"]
     checked = (1 if d.get("checked") else 0) if "checked" in d else cur["checked"]
-    conn.execute("UPDATE shopping_items SET name = ?, note = ?, checked = ? WHERE id = ?", (name, note, checked, cur["id"]))
+    conn.execute("UPDATE shopping_items SET name = ?, amount = ?, unit = ?, note = ?, checked = ? WHERE id = ?",
+                 (name, amount, unit, note, checked, cur["id"]))
     conn.commit()
     return shopping_list(conn, eid)
 
@@ -605,8 +661,9 @@ MEALS_SQL = ("SELECT m.id, m.day, m.slot, m.description, m.details, m.link, m.co
 def meals_list(conn, eid):
     meals = rows(conn, MEALS_SQL, (eid,))
     by_meal = {}
-    for it in rows(conn, "SELECT id, meal_id, name, note, checked FROM shopping_items "
+    for it in rows(conn, "SELECT id, meal_id, name, amount, unit, note, checked FROM shopping_items "
                          "WHERE event_id = ? AND meal_id IS NOT NULL ORDER BY id", (eid,)):
+        it["quantity"] = amount_text(it["amount"], it["unit"])
         by_meal.setdefault(it.pop("meal_id"), []).append(it)
     for m in meals:
         m["items"] = by_meal.get(m["id"], [])
@@ -618,7 +675,7 @@ def meals_list(conn, eid):
             # None: an dem Tag ist noch niemand eingetragen. 0: zu dieser Mahlzeit ist niemand da.
             m["persons"] = persons.get(m["day"], {}).get(m["slot"])
             m["recipe"] = recipe
-            m["ingredients"] = [{"name": i["name"], "quantity": amount_text(i["amount"], i["unit"])}
+            m["ingredients"] = [{"name": i["name"], "quantity": amount_text(i["amount"], i["unit"]), "note": i["note"]}
                                 for i in scaled(recipe, m["persons"])]
     return meals
 
@@ -694,8 +751,9 @@ def add_meal_item(ctx, match):
     """Artikel für eine Mahlzeit. Er steht zugleich in der großen Einkaufsliste (mit Herkunft)."""
     d, conn, eid = ctx["body"], ctx["conn"], ctx["eid"]
     mid = own_id(conn, "meals", eid, match.group(1), "Mahlzeit")
-    conn.execute("INSERT INTO shopping_items (event_id, name, note, meal_id) VALUES (?, ?, ?, ?)",
-                 (eid, text(d.get("name"), 150, "Artikel"), str(d.get("note", "")).strip()[:150], mid))
+    name, amount, unit = catalog_item(d, "Artikel")
+    conn.execute("INSERT INTO shopping_items (event_id, name, amount, unit, note, meal_id) VALUES (?, ?, ?, ?, ?, ?)",
+                 (eid, name, amount, unit, str(d.get("note", "")).strip()[:150], mid))
     conn.commit()
     return meals_list(conn, eid)
 
@@ -711,11 +769,13 @@ def save_recipe(ctx, rid=None):
     raw = d.get("items") or []
     if not isinstance(raw, list) or len(raw) > 100 or not all(isinstance(i, dict) for i in raw):
         raise ApiError(400, "Ungültige Zutatenliste")
+    # Bereits gespeicherte Zutaten bleiben unverändert erlaubt, auch wenn sie nach dem Katalog nicht mehr passen
+    old = conn.execute("SELECT name, unit FROM recipe_items WHERE recipe_id = ?", (rid,)).fetchall() if rid else []
+    keep = {(o["name"].casefold(), o["unit"].casefold()) for o in old}
     items = []
     for i in raw:
-        amount = i.get("amount")
-        amount = None if amount in (None, "") else number(amount, "Menge", 0, 1000000)
-        items.append((amount, str(i.get("unit") or "").strip()[:20], text(i.get("name"), 150, "Zutat")))
+        name, amount, unit = catalog_item(i, "Zutat", keep)
+        items.append((amount, unit, name, str(i.get("note") or "").strip()[:150]))
     values = (text(d.get("name"), 150, "Name"), number(d.get("persons"), "Personen", 0.1, 1000),
               safe_link(d.get("link")), optional_text(d.get("details"), 2000, "Beschreibung"))
     try:
@@ -728,7 +788,7 @@ def save_recipe(ctx, rid=None):
     except sqlite3.IntegrityError:
         raise ApiError(400, "Dieses Rezept gibt es schon.")
     conn.execute("DELETE FROM recipe_items WHERE recipe_id = ?", (rid,))
-    conn.executemany("INSERT INTO recipe_items (recipe_id, amount, unit, name) VALUES (?, ?, ?, ?)",
+    conn.executemany("INSERT INTO recipe_items (recipe_id, amount, unit, name, note) VALUES (?, ?, ?, ?, ?)",
                      [(rid,) + i for i in items])
     conn.commit()
     return recipes_list(conn, eid)

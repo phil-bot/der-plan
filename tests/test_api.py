@@ -21,8 +21,11 @@ os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(), "test.db")
 os.environ["CREATE_SECRET"] = "geheim"
 os.environ["MAIL_MODE"] = "log"
 
-from app import mail, main  # noqa: E402
+from app import mail, main, supermarkt  # noqa: E402
 from app.db import connect, create_event, new_token  # noqa: E402
+
+# Fester Katalog für die Tests: Erweiterungen der echten supermarkt.json dürfen sie nicht beeinflussen
+supermarkt.PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "supermarkt_test.json")
 
 SENT = []
 MAILS = []
@@ -147,7 +150,7 @@ def test_meals_and_shopping_origin():
                              "link": "https://example.org/r", "cook_id": ""})
     meal = next(m for m in ok("GET", "/meals", W) if m["description"] == "Raclette")
     assert "recipe" not in meal
-    ok("POST", f"/meals/{meal['id']}/items", W, {"name": "Raclette-Käse", "note": "500 g"})
+    ok("POST", f"/meals/{meal['id']}/items", W, {"name": "Reibekäse", "note": "500 g"})
     item = next(m for m in ok("GET", "/meals", W) if m["id"] == meal["id"])["items"][0]
     entry = next(s for s in ok("GET", "/shopping", W) if s["id"] == item["id"])
     assert entry["meal_description"] == "Raclette" and entry["meal_slot"] == "abends"
@@ -558,6 +561,150 @@ def test_copy_keeps_meal_times():
     from app.db import copy_structure, get_meal_times
     copy_structure(c, src, dst)
     assert get_meal_times(c, dst) == mine
+
+
+def test_catalog_lookup_and_conversion():
+    from app import supermarkt as sm
+    assert sm.find("zwiebeln")["name"] == "Zwiebel" and sm.find(" Tomaten ")["name"] == "Tomate"
+    assert sm.find("Ei")["name"] == "Eier" and sm.find("Äpfel")["name"] == "Apfel"
+    assert sm.find("Eis")["name"] == "Eis"  # nicht „Eier“: nur genaue Namen und eine Plural-Endung zählen
+    assert sm.find("Ei")["name"] == "Eier"  # auch wenn „Eis“ im Katalog vor „Eier“ steht
+    assert sm.find("Phantasiezutat") is None and sm.find("") is None
+    mehl, zwiebel, milch = sm.find("Mehl"), sm.find("Zwiebel"), sm.find("Milch")
+    assert sm.convert(1, "EL", mehl) == (9.0, "g")  # 15 ml mal Dichte 0,6
+    assert sm.convert(0.5, "kg", mehl) == (500.0, "g")
+    assert sm.convert(1, "Tasse", milch) == (250.0, "ml")
+    assert sm.convert(2, "Stück", zwiebel) == (2.0, "Stück") and sm.convert(160, "g", zwiebel) == (2.0, "Stück")
+    assert sm.convert(2, "", zwiebel) == (2.0, "Stück")  # ohne Einheit zählt als Stück
+    zehen = sm.convert(3, "Zehe", sm.find("Knoblauch"))
+    assert abs(zehen[0] - 0.3) < 1e-9 and zehen[1] == "Stück"
+    assert sm.convert(1, "Dose", sm.find("Gehackte Tomaten")) == (400.0, "g")
+    assert sm.convert(1, "Stück", mehl) is None  # Mehl hat kein Stückgewicht
+    assert sm.convert(1, "Quadratmeter", mehl) is None
+    assert sm.unit_label("stück") == "Stück" and sm.unit_label("pck.") == "Pck." and sm.unit_label("") == ""
+    assert sm.unit_label("Quadratmeter") is None
+    assert sm.plain(2, "kg") == (2000.0, "g") and sm.plain(2, "Quadratmeter") == (2, "Quadratmeter")
+    assert sm.category(mehl)["id"] == "backen_gewuerze" and sm.category(None)["name"] == "Nicht im Katalog"
+
+
+def test_catalog_is_required_for_ingredients_and_articles():
+    conn = connect(os.environ["DB_PATH"])
+    eid = create_event(conn, "Katalog", "2027-06-01", "2027-06-02")
+    w = new_token(conn, eid, "write")
+    cat = ok("GET", "/supermarkt", w)
+    mehl = next(p for p in cat["products"] if p["name"] == "Mehl")
+    assert mehl["unit"] == "g" and mehl["units"] == ["g", "kg", "EL", "TL", "Tasse"]
+    assert "Stück" in cat["units"] and "EL" in cat["units"] and cat["categories"][0]["sort"] <= cat["categories"][-1]["sort"]
+    # Unbekannter Name, Einheit außerhalb der Liste des Produkts oder fehlende Einheit: abgelehnt
+    bad = lambda item: call("POST", "/recipes", w, {"name": "A", "persons": 1, "items": [item]})
+    assert bad({"name": "Phantasiezutat"})[0] == 400
+    status, data = bad({"name": "Mehl", "amount": 150, "unit": "Stangen"})
+    assert status == 400 and "Möglich: g, kg, EL, TL, Tasse" in data["error"]
+    assert bad({"name": "Mehl", "amount": 1, "unit": "Dose"})[0] == 400  # bekannte Einheit, aber nicht für Mehl
+    assert bad({"name": "Mehl", "amount": 1})[0] == 400  # mit Menge braucht es eine Einheit
+    assert bad({"name": "Mehl", "amount": 1, "unit": "Pck."})[0] == 400
+    # Schreibweise wird angeglichen, ohne Menge entfällt die Einheit, Notiz bleibt
+    r = ok("POST", "/recipes", w, {"name": "A", "persons": 1, "items": [
+        {"amount": 2, "unit": "stück", "name": "zwiebeln", "note": "fein gewürfelt"}, {"amount": 1, "unit": "KG", "name": "Mehl"},
+        {"amount": 3, "unit": "", "name": "Eier"}, {"name": "Salz", "unit": "Quadratmeter"}]})[0]
+    assert [(i["amount"], i["unit"], i["name"], i["note"]) for i in r["items"]] == [
+        (2, "Stück", "Zwiebel", "fein gewürfelt"), (1, "kg", "Mehl", ""), (3, "Stück", "Eier", ""), (None, "", "Salz", "")]
+
+    # Eigene Artikel: Katalog, Menge, Einheit, Notiz
+    assert call("POST", "/shopping", w, {"name": "Phantasieartikel"})[0] == 400
+    assert call("POST", "/shopping", w, {"name": ""})[0] == 400
+    assert call("POST", "/shopping", w, {"name": "Müllbeutel", "amount": 2, "unit": "Dose"})[0] == 400
+    items = ok("POST", "/shopping", w, {"name": "müllbeutel", "amount": "1,5", "unit": "pck.", "note": "große"})
+    bag = next(x for x in items if x["name"] == "Müllbeutel")
+    assert (bag["amount"], bag["unit"], bag["quantity"], bag["note"]) == (1.5, "Pck.", "2 Pck.", "große")
+    apple = next(x for x in ok("POST", "/shopping", w, {"name": "Apfel", "amount": 6}) if x["name"] == "Apfel")
+    assert (apple["unit"], apple["quantity"]) == ("Stück", "6 Stück")
+    assert call("PATCH", f"/shopping/{bag['id']}", w, {"name": "Phantasieartikel"})[0] == 400
+    assert call("PATCH", f"/shopping/{bag['id']}", w, {"unit": "Dose"})[0] == 400
+    assert ok("PATCH", f"/shopping/{bag['id']}", w, {"checked": True})  # nur abhaken prüft nichts
+    assert ok("PATCH", f"/shopping/{bag['id']}", w, {"amount": 3})
+
+    # Bestandsschutz: Altdaten, die nach dem Katalog nicht passen, bleiben, solange sie nicht geändert werden
+    conn.execute("INSERT INTO shopping_items (event_id, name, note) VALUES (?, 'Altlast-Artikel', '1 Sack')", (eid,))
+    conn.execute("INSERT INTO recipe_items (recipe_id, amount, unit, name) VALUES (?, 1, 'Sack', 'Altlast-Zutat')", (r["id"],))
+    conn.execute("INSERT INTO recipe_items (recipe_id, amount, unit, name) VALUES (?, 1, 'Dose', 'Mehl')", (r["id"],))
+    conn.commit()
+    old = next(x for x in ok("GET", "/shopping", w) if x["name"] == "Altlast-Artikel")
+    assert old["category"]["id"] == "unbekannt"
+    assert ok("PATCH", f"/shopping/{old['id']}", w, {"name": "Altlast-Artikel", "checked": True})
+    keep = [{"amount": 1, "unit": "Sack", "name": "Altlast-Zutat"}, {"amount": 1, "unit": "Dose", "name": "Mehl"},
+            {"amount": 2, "unit": "Stück", "name": "Zwiebel"}]
+    assert ok("PUT", f"/recipes/{r['id']}", w, {"name": "A", "persons": 1, "items": keep})
+    keep[0]["name"] = "Altlast-Zutat Premium"
+    assert call("PUT", f"/recipes/{r['id']}", w, {"name": "A", "persons": 1, "items": keep})[0] == 400
+    keep[0]["name"], keep[1]["unit"] = "Altlast-Zutat", "Pck."
+    assert call("PUT", f"/recipes/{r['id']}", w, {"name": "A", "persons": 1, "items": keep})[0] == 400
+
+
+def test_units_default_rule_and_migration_of_notes():
+    from app import supermarkt as sm
+    from app.db import migrate_shopping_notes
+    # Ohne Liste im Katalog: Einheit des Produkts, Vielfache, Stück mit Stückgewicht, Volumen mit Dichte
+    assert sm.allowed_units(sm.find("Kartoffel")) == ["g", "kg", "Stück", "ml", "l", "EL", "TL", "Tasse"]
+    assert sm.allowed_units(sm.find("Mehl")) == ["g", "kg", "EL", "TL", "Tasse"]  # eigene Liste gilt
+    conn = connect(os.environ["DB_PATH"])
+    eid = create_event(conn, "Migration", "2027-08-01", "2027-08-02")
+    for name, note in (("Mehl", "500 g"), ("Mehl", "1,5 kg"), ("Apfel", "6"), ("Mehl", "2 Kisten"), ("Müllbeutel", "große"),
+                       ("Mehl", "2 Dose"), ("Altlast-Artikel", "3 kg")):
+        conn.execute("INSERT INTO shopping_items (event_id, name, note) VALUES (?, ?, ?)", (eid, name, note))
+    conn.commit()
+    migrate_shopping_notes(conn)
+    conn.commit()
+    got = [tuple(r) for r in conn.execute(
+        "SELECT name, amount, unit, note FROM shopping_items WHERE event_id = ? ORDER BY id", (eid,))]
+    assert got == [("Mehl", 500.0, "g", ""), ("Mehl", 1.5, "kg", ""), ("Apfel", 6.0, "Stück", ""),
+                   ("Mehl", None, "", "2 Kisten"), ("Müllbeutel", None, "", "große"),
+                   ("Mehl", None, "", "2 Dose"), ("Altlast-Artikel", None, "", "3 kg")]
+
+
+def test_note_amount_unit_survive_export_and_import():
+    conn = connect(os.environ["DB_PATH"])
+    eid = create_event(conn, "Export", "2027-09-01", "2027-09-02")
+    w = new_token(conn, eid, "write")
+    ok("POST", "/recipes", w, {"name": "R", "persons": 2, "items": [{"amount": 250, "unit": "g", "name": "Mehl", "note": "gesiebt"}]})
+    ok("POST", "/shopping", w, {"name": "Apfel", "amount": 6, "unit": "Stück", "note": "rot"})
+    snapshot = ok("GET", "/export", w)
+    assert snapshot["recipes"][0]["items"][0]["note"] == "gesiebt"
+    assert snapshot["shopping"] == [{"name": "Apfel", "amount": 6.0, "unit": "Stück", "note": "rot", "checked": False}]
+    ok("POST", "/event/import", w, {"data": snapshot})
+    again = ok("GET", "/export", w)
+    assert again["recipes"] == snapshot["recipes"] and again["shopping"] == snapshot["shopping"]
+    del snapshot["shopping"][0]["amount"], snapshot["shopping"][0]["unit"], snapshot["recipes"][0]["items"][0]["note"]
+    ok("POST", "/event/import", w, {"data": snapshot})  # ältere Exporte ohne diese Felder
+    assert ok("GET", "/shopping", w)[0]["amount"] is None
+
+
+def test_shopping_groups_converts_and_sorts():
+    conn = connect(os.environ["DB_PATH"])
+    eid = create_event(conn, "Einkauf", "2027-07-01", "2027-07-01")
+    w = new_token(conn, eid, "write")
+    p = ok("POST", "/participants", w, {"name": "Anna"})[0]
+    ok("PUT", "/presence", w, {"participant_id": p["id"], "day": "2027-07-01", "present": True})
+    rid = ok("POST", "/recipes", w, {"name": "Teig", "persons": 1, "items": [
+        {"amount": 1, "unit": "EL", "name": "Mehl", "note": "gesiebt"}, {"amount": 200, "unit": "g", "name": "Mehl"},
+        {"amount": 0.5, "unit": "kg", "name": "mehl"}, {"amount": 2, "unit": "", "name": "Zwiebeln"},
+        {"amount": 100, "unit": "g", "name": "Zwiebel"}, {"amount": 1, "unit": "Tasse", "name": "Milch"},
+        {"amount": 3, "unit": "Zehe", "name": "Knoblauch"}, {"name": "Salz"}]})[0]["id"]
+    ok("POST", "/meals", w, {"day": "2027-07-01", "slot": "mittags", "recipe_id": rid})
+    ok("POST", "/shopping", w, {"name": "Apfel", "amount": 6, "note": "rot"})
+    lines = ok("GET", "/shopping", w)
+    by_name = {x["name"]: x for x in lines}
+    assert by_name["Mehl"]["quantity"] == "709 g"  # 9 + 200 + 500
+    assert by_name["Zwiebel"]["quantity"] == "4 Stück"  # 2 + 100 g (80 g je Stück), aufgerundet
+    assert by_name["Milch"]["quantity"] == "250 ml" and by_name["Knoblauch"]["quantity"] == "1 Stück"
+    assert by_name["Salz"]["quantity"] == "" and by_name["Apfel"]["quantity"] == "6 Stück" and by_name["Apfel"]["note"] == "rot"
+    assert by_name["Mehl"]["note"] == "gesiebt"
+    sorts = [x["category"]["sort"] for x in lines]
+    assert sorts == sorted(sorts)  # nach Reihenfolge der Kategorien
+    assert [x["name"] for x in lines if x["category"]["id"] == "obst_gemuese"] == ["Apfel", "Knoblauch", "Zwiebel"]
+    done = ok("PUT", "/shopping/ingredient", w, {"key": by_name["Knoblauch"]["key"], "checked": True})
+    group = [x["name"] for x in done if x["category"]["id"] == "obst_gemuese"]
+    assert group == ["Apfel", "Zwiebel", "Knoblauch"]  # Erledigtes steht in der Gruppe unten
 
 
 if __name__ == "__main__":

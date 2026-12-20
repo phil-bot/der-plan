@@ -4,7 +4,7 @@ const fmtNum = (n) => (n === null ? "" : String(n).replace(".", ","));
 function ingredientRow(i) {
   return `<li class="${i.checked ? "done" : ""}">
     <input type="checkbox" data-ing-check="${esc(i.key)}" ${i.checked ? "checked" : ""} aria-label="${esc(i.name)} erledigt">
-    <span class="main">${esc(i.name)}${i.quantity ? ` <span class="muted">· ${esc(i.quantity)}</span>` : ""}<br><span class="tag">aus Rezept: ${esc(i.from.join(", "))}</span>${i.open ? ' <span class="muted">Menge unvollständig, Anwesenheit fehlt</span>' : ""}</span></li>`;
+    <span class="main">${esc(i.name)}${i.quantity ? ` <span class="muted">· ${esc(i.quantity)}</span>` : ""}${i.note ? ` <span class="muted">· ${esc(i.note)}</span>` : ""}<br><span class="tag">aus Rezept: ${esc(i.from.join(", "))}</span>${i.open ? ' <span class="muted">Menge unvollständig, Anwesenheit fehlt</span>' : ""}</span></li>`;
 }
 function shopRow(i, withOrigin = true) {
   if (i.key !== undefined) return ingredientRow(i);
@@ -15,16 +15,13 @@ function shopRow(i, withOrigin = true) {
       : "";
   return `<li class="${i.checked ? "done" : ""}">
     <input type="checkbox" data-shop-check="${i.id}" ${i.checked ? "checked" : ""} aria-label="${esc(i.name)} erledigt">
-    <span class="main">${esc(i.name)}${i.note ? ` <span class="muted">· ${esc(i.note)}</span>` : ""}${origin ? `<br>${origin}` : ""}</span>
+    <span class="main">${esc(i.name)}${i.quantity ? ` <span class="muted">· ${esc(i.quantity)}</span>` : ""}${i.note ? ` <span class="muted">· ${esc(i.note)}</span>` : ""}${origin ? `<br>${origin}` : ""}</span>
     <span class="item-actions"><button type="button" class="btn ghost icon" data-shop-edit="${i.id}" aria-label="${esc(i.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></span></li>`;
 }
 function shopEdit(i) {
-  return `<li class="editing"><form class="row" data-shop-form="${i.id}">
-    <label class="grow2">Artikel <input name="name" maxlength="150" required value="${esc(i.name)}"></label>
-    <label class="narrow">Notiz / Menge <input name="note" maxlength="150" value="${esc(i.note || "")}"></label>
-    <button class="btn danger icon" type="button" data-shop-delete="${i.id}" data-name="${esc(i.name)}" aria-label="${esc(i.name)} löschen" title="Löschen">${icon("trash")}</button>
-    ${ibtn("save", "Speichern", { type: "submit" })}
-  </form></li>`;
+  const buttons = `<button class="btn danger icon" type="button" data-shop-delete="${i.id}" data-name="${esc(i.name)}" aria-label="${esc(i.name)} löschen" title="Löschen">${icon("trash")}</button>
+    ${ibtn("save", "Speichern", { type: "submit" })}`;
+  return `<li class="editing"><form data-shop-form="${i.id}">${productRow(i, buttons, true)}</form></li>`;
 }
 function wireShop(view, reload) {
   view.querySelectorAll("[data-ing-check]").forEach(
@@ -69,7 +66,7 @@ function wireShop(view, reload) {
       (f.onsubmit = async (ev) => {
         ev.preventDefault();
         const r = await quiet(
-          act("PATCH", "/shopping/" + f.dataset.shopForm, formData(f)),
+          act("PATCH", "/shopping/" + f.dataset.shopForm, rowData(f)),
         );
         if (r) editingShop = null;
         reload();
@@ -85,22 +82,35 @@ function wireShop(view, reload) {
       }),
   );
 }
+// Nach Kategorien des Supermarkts gruppiert (der Server liefert die Liste schon in dieser Reihenfolge)
+function shopGroups(items) {
+  const groups = [];
+  for (const i of items) {
+    const last = groups[groups.length - 1];
+    if (last && last.id === i.category.id) last.items.push(i);
+    else groups.push({ id: i.category.id, name: i.category.name, items: [i] });
+  }
+  return (
+    groups
+      .map(
+        (g) =>
+          `<section class="shop-group"><h3>${esc(g.name)}</h3><ul class="list">${g.items.map((i) => shopRow(i)).join("")}</ul></section>`,
+      )
+      .join("") || '<ul class="list"><li class="muted">Leer.</li></ul>'
+  );
+}
 async function einkauf(view) {
-  const items = await api("GET", "/shopping");
+  const [items] = await Promise.all([api("GET", "/shopping"), loadCatalog()]);
   view.innerHTML = `
   <section class="card">
     <h2>Einkaufsliste</h2>
-    <p class="muted">Artikel aus dem Essensplan stehen hier auch, mit dem Hinweis „aus Essen“. Abhaken gilt überall.</p>
-    <form class="row nowrap" id="shopForm">
-      <label>Artikel <input name="name" maxlength="150" required></label>
-      <label>Notiz / Menge <input name="note" maxlength="150"></label>
-      ${ibtn("add", "Hinzufügen", { type: "submit" })}
-    </form>
-    <ul class="list">${items.map((i) => shopRow(i)).join("") || '<li class="muted">Leer.</li>'}</ul>
+    <p class="muted">Artikel aus dem Essensplan stehen hier auch, mit dem Hinweis „aus Essen“. Abhaken gilt überall. Produkte gibt es nur aus dem Katalog, die Liste ist nach Supermarkt-Abteilungen geordnet. Menge und Einheit sind optional.</p>
+    <form id="shopForm">${productRow({}, ibtn("add", "Hinzufügen", { type: "submit" }), true)}</form>
+    ${shopGroups(items)}
   </section>`;
   $("#shopForm").onsubmit = async (ev) => {
     ev.preventDefault();
-    await quiet(act("POST", "/shopping", formData(ev.target)));
+    await quiet(act("POST", "/shopping", rowData(ev.target)));
     einkauf(view);
   };
   wireShop(view, () => einkauf(view));

@@ -34,13 +34,17 @@ Außerdem: Anwesenheitszeiten, Zimmeraufteilung und Fahrgemeinschaften mit Fahrt
     # .env bearbeiten: BASE_URL, CREATE_SECRET und SMTP-Daten setzen
     docker compose up -d
 
-Update (vorher Backup empfohlen):
+Update (vorher [Backup](docs/operations/backup-and-update.md) empfohlen):
 
     docker compose pull && docker compose up -d
 
 ## Mehr
 
-Anleitung: [Zugang, Funktionen, Aufbewahrung, Kommandozeile](docs/ANLEITUNG.md)
+Dokumentation ([Übersicht](docs/README.md)):
+
+- Anleitung für Nutzer: [Zugang, Funktionen, Export und Löschung](docs/guide/access-and-sharing.md)
+- Betrieb: [Konfiguration](docs/operations/installation-and-configuration.md), [Reverse-Proxy (Traefik)](docs/operations/reverse-proxy.md), [Backup und Update](docs/operations/backup-and-update.md), [Wartung und Kommandozeile](docs/operations/maintenance-and-cli.md)
+- Entwicklung: [Architektur](docs/development/architecture.md), [API](docs/development/api.md), [Tests und Release](docs/development/tests-and-release.md)
 
 Lokal bauen:
 

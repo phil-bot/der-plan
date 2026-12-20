@@ -12,6 +12,8 @@ import re
 import secrets
 import sqlite3
 
+from app import supermarkt
+
 DEFAULT_LISTS = ["Mitbringsel", "Spiele"]  # nur für neue Veranstaltungen
 # Uhrzeiten der Mahlzeiten: Wer vorher abreist oder später ankommt, isst nicht mit
 MEAL_ORDER = ("morgens", "mittags", "kuchen", "abends")
@@ -79,7 +81,8 @@ CREATE TABLE IF NOT EXISTS recipe_items (
     recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
     amount REAL,
     unit TEXT NOT NULL DEFAULT '',
-    name TEXT NOT NULL
+    name TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS shopping_checks (
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
@@ -103,6 +106,8 @@ CREATE TABLE IF NOT EXISTS shopping_items (
     id INTEGER PRIMARY KEY,
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
+    amount REAL,
+    unit TEXT NOT NULL DEFAULT '',
     note TEXT NOT NULL DEFAULT '',
     checked INTEGER NOT NULL DEFAULT 0,
     meal_id INTEGER REFERENCES meals(id) ON DELETE CASCADE
@@ -154,7 +159,11 @@ def connect(path=None):
 
 def add_missing_columns(conn):
     """Ergänzt neue Spalten in bestehenden Datenbanken."""
+    had_amount = "amount" in [r[1] for r in conn.execute("PRAGMA table_info(shopping_items)")]
     for table, column, ddl in (
+            ("recipe_items", "note", "TEXT NOT NULL DEFAULT ''"),
+            ("shopping_items", "amount", "REAL"),
+            ("shopping_items", "unit", "TEXT NOT NULL DEFAULT ''"),
             ("events", "meal_times", "TEXT NOT NULL DEFAULT ''"),
             ("participants", "factor", "REAL NOT NULL DEFAULT 1"),
             ("presence", "time_from", "TEXT NOT NULL DEFAULT ''"),
@@ -164,7 +173,32 @@ def add_missing_columns(conn):
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
     # Links an Gerichten entfallen: sie wandern in die Notizen
     conn.execute("UPDATE meals SET details = TRIM(details || char(10) || link, char(10)), link = '' WHERE link != ''")
+    if not had_amount:
+        migrate_shopping_notes(conn)
     conn.commit()
+
+
+NOTE_QUANTITY = re.compile(r"\s*(\d+(?:[.,]\d+)?)\s*([^\d\s,;]+)?\s*")
+
+
+def migrate_shopping_notes(conn):
+    """Einmalig beim Anlegen der Spalten Menge und Einheit: Notizen wie „500 g“ oder „6“ werden zu Menge und
+    Einheit, wenn der Artikel im Katalog steht und die Einheit dazu passt. Alles andere bleibt als Notiz stehen."""
+    try:
+        for r in conn.execute("SELECT id, name, note FROM shopping_items WHERE note != ''").fetchall():
+            m = NOTE_QUANTITY.fullmatch(r["note"])
+            product = supermarkt.find(r["name"])
+            if not m or not product:
+                continue
+            allowed = supermarkt.allowed_units(product)
+            unit = supermarkt.unit_label(m.group(2) or "")
+            if unit == "" and "Stück" in allowed:
+                unit = "Stück"
+            if unit in allowed:
+                conn.execute("UPDATE shopping_items SET amount = ?, unit = ?, note = '' WHERE id = ?",
+                             (float(m.group(1).replace(",", ".")), unit, r["id"]))
+    except (OSError, ValueError):  # Katalog nicht lesbar: Notizen bleiben, wie sie sind
+        pass
 
 
 def clean_meal_times(value):
@@ -268,8 +302,8 @@ def copy_structure(conn, src, dst):
     for r in conn.execute("SELECT * FROM recipes WHERE event_id = ?", (src,)).fetchall():
         rid = conn.execute("INSERT INTO recipes (event_id, name, persons, link, details) VALUES (?, ?, ?, ?, ?)",
                            (dst, r["name"], r["persons"], r["link"], r["details"])).lastrowid
-        conn.execute("INSERT INTO recipe_items (recipe_id, amount, unit, name) "
-                     "SELECT ?, amount, unit, name FROM recipe_items WHERE recipe_id = ? ORDER BY id", (rid, r["id"]))
+        conn.execute("INSERT INTO recipe_items (recipe_id, amount, unit, name, note) "
+                     "SELECT ?, amount, unit, name, note FROM recipe_items WHERE recipe_id = ? ORDER BY id", (rid, r["id"]))
     conn.execute("DELETE FROM wish_lists WHERE event_id = ?", (dst,))
     for l in conn.execute("SELECT name, position FROM wish_lists WHERE event_id = ? ORDER BY position", (src,)).fetchall():
         conn.execute("INSERT INTO wish_lists (event_id, name, position) VALUES (?, ?, ?)", (dst, l["name"], l["position"]))

@@ -92,6 +92,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Repository mit kompletter Historie auschecken
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Release erstellen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -102,7 +107,40 @@ jobs:
             echo "Release $TAG existiert bereits."
             exit 0
           fi
-          # Tags mit Bindestrich (z. B. v1.1.0-rc1) werden als Vorabversion markiert
+
+          # Tags mit Bindestrich (z. B. v1.1.0-rc1) werden als Vorabversion markiert.
+          # Ein normales Release vergleicht mit dem letzten normalen Release,
+          # damit auch die Änderungen aus den Vorabversionen in den Notes stehen.
           flags=""
-          case "$TAG" in *-*) flags="--prerelease" ;; esac
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes --verify-tag $flags
+          describe=(--tags --abbrev=0 --match 'v*.*.*')
+          case "$TAG" in
+            *-*) flags="--prerelease" ;;
+            *) describe+=(--exclude '*-*') ;;
+          esac
+          prev=$(git describe "${describe[@]}" "$TAG^" 2>/dev/null || true)
+
+          # Commits nach Präfix gruppieren: "neu:"/"feat:", "fix:"/"bugfix:", Rest ist Sonstiges
+          new_re='^(neu|feat)(\([^)]*\))?!?:[[:space:]]*(.+)$'
+          fix_re='^(fix|bugfix)(\([^)]*\))?!?:[[:space:]]*(.+)$'
+          added="" fixed="" other=""
+          shopt -s nocasematch
+          while IFS= read -r subject; do
+            if [[ $subject =~ $new_re ]]; then
+              added+="- ${BASH_REMATCH[3]}"$'\n'
+            elif [[ $subject =~ $fix_re ]]; then
+              fixed+="- ${BASH_REMATCH[3]}"$'\n'
+            else
+              other+="- $subject"$'\n'
+            fi
+          done < <(git log --no-merges --reverse --pretty=tformat:%s "${prev:+$prev..}$TAG")
+
+          {
+            if [ -n "$added" ]; then printf '## Neu\n\n%s\n' "$added"; fi
+            if [ -n "$fixed" ]; then printf '## Fixes\n\n%s\n' "$fixed"; fi
+            if [ -n "$other" ]; then printf '## Sonstiges\n\n%s\n' "$other"; fi
+            if [ -n "$prev" ]; then
+              echo "**Alle Änderungen:** $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$prev...$TAG"
+            fi
+          } > notes.md
+
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes.md --verify-tag $flags

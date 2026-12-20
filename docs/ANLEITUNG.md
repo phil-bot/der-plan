@@ -7,7 +7,7 @@
 - Der Link enthält einen zufälligen Token (`.../<Code>`, ältere Links mit `?t=<Code>` gelten weiter). Der Token bleibt in der Adresszeile.
 - Es gibt keine Übersicht, Liste oder Suche von Veranstaltungen. Ohne Link gibt es keinen Zugang.
 - Der Bearbeiten-Link wird nur als SHA-256-Hash gespeichert. Den Nur-Lesen-Link speichert die App zusätzlich im Klartext,
-  damit er in den Einstellungen und im Teilen-Dialog jederzeit wieder angezeigt werden kann.
+  damit er im Teilen-Dialog jederzeit wieder angezeigt werden kann.
 - Die E-Mail-Adresse wird nur gespeichert, wenn man beim Anlegen „Adresse speichern“ ankreuzt. Sie dient allein dem Export
   vor der automatischen Löschung (siehe unten) und wird mit der Veranstaltung gelöscht. Sie lässt sich in den Einstellungen ändern oder entfernen.
 - **Bearbeiten-Link:** volle Rechte. Wer ihn hat, kann alles ändern und einen neuen Nur-Lesen-Link erzeugen.
@@ -24,8 +24,8 @@ im Klartext in den Logs. Nur für Tests verwenden.
 
 ## Teilen
 
-Die Schaltfläche **Teilen** in der Kopfzeile öffnet einen Dialog, unter Einstellungen steht dasselbe in der Karte **Teilen**
-ohne Dialog. In beiden Fällen stehen die Links einfach untereinander:
+Das Logo oben links öffnet das Seitenmenü. Bei der geöffneten Veranstaltung steht dort die Schaltfläche **Teilen**.
+Sie öffnet einen Dialog, in dem die Links einfach untereinander stehen:
 
 - **Bearbeiten-Link** (nur mit Bearbeiten-Berechtigung): der Link der aktuellen Sitzung.
 - **Lese-Link:** dauerhaft sichtbar, auch für Nur-Lesende (dort ist es ihr eigener Link).
@@ -71,7 +71,7 @@ Unter Einstellungen. Löscht Daten und Zugangslinks endgültig.
 - Der Server prüft beim Start und danach alle 6 Stunden. Die Löschung ist endgültig, es gibt keine Warnmail und keinen Papierkorb.
 - Beim Update starten bestehende Veranstaltungen mit dem Update-Tag als letztem Aufruf. Es wird nichts sofort gelöscht.
   Bestehende Veranstaltungen haben keine gespeicherte Adresse. Sie lässt sich unter Einstellungen nachtragen.
-- Lese-Links aus älteren Versionen (nur als Hash gespeichert) können nicht angezeigt werden. Unter Einstellungen erstellt man einen neuen.
+- Lese-Links aus älteren Versionen (nur als Hash gespeichert) können nicht angezeigt werden. Im Teilen-Dialog erstellt man einen neuen.
 
 ## Teilnehmer
 
@@ -86,6 +86,7 @@ Wünsche und Packlisten (wer bringt es mit) und Anwesenheit.
 - Kalender: Teilnehmer untereinander, Tage nebeneinander. Ein Tippen auf ein Feld schaltet den Tag um.
 - Die Unterzeile zeigt, wie viele Personen an jedem Tag anwesend sind.
 - Es werden nur die Tage des Zeitraums der Veranstaltung angezeigt.
+- Ankunft (Uhr vorn, erster Tag) und Abreise (Uhr hinten, letzter Tag) lassen sich mit Uhrzeit eintragen. Sie bestimmen, bei welchen Mahlzeiten jemand mitgezählt wird (siehe Rezepte). Die Kosten rechnen weiter mit Anwesenheitstagen.
 
 ## Essen
 
@@ -98,9 +99,30 @@ Wünsche und Packlisten (wer bringt es mit) und Anwesenheit.
 
 - Unter „Essen“ legt man Rezepte an: Name, Personenzahl, Zutaten (Menge, Einheit, Name), Link, Beschreibung.
 - Beim Gericht wählt man ein Rezept. Es lässt sich beliebig oft verwenden.
-- Menge = Zutatenmenge × Summe der Faktoren der Anwesenden des Tages ÷ Personenzahl des Rezepts.
+- Menge = Zutatenmenge × Summe der Faktoren der Mitessenden der Mahlzeit ÷ Personenzahl des Rezepts.
+- Mitessende sind die Anwesenden des Tages. Wer bis einschließlich zur Uhrzeit der Mahlzeit angekommen ist, isst mit. Wer zu dieser Uhrzeit oder davor abreist, nicht mehr. Ohne eingetragene Uhrzeit ist jemand den ganzen Tag dabei.
+- Standardzeiten: Morgens 08:00, Mittags 12:30, Kuchen 15:30, Abends 18:30. Sie lassen sich in den Einstellungen unter „Zeiten der Mahlzeiten“ je Veranstaltung ändern („Standard“ setzt sie zurück). Die Zeiten sind Teil des Exports.
+- Ist zu einer Mahlzeit niemand da, wird dafür nichts eingekauft.
 - Ohne eingetragene Anwesenheit werden keine Mengen angezeigt.
 - In der Einkaufsliste werden gleiche Zutaten (Name und Einheit) zusammengezählt. Steigt die Menge, wird der Haken entfernt.
+
+## Mehrere Veranstaltungen im Browser
+
+- Jede geöffnete Veranstaltung merkt sich der Browser (nur lokal, der Server erfährt davon nichts).
+- Das Logo oben links öffnet das Seitenmenü mit der Liste „Meine Veranstaltungen“, die zuletzt geöffnete steht oben. Ein Tipp wechselt, das Papierkorb-Symbol entfernt den Eintrag nach einer Rückfrage nur aus der Liste.
+- Dort lässt sich auch ein Link oder Code einfügen und öffnen. Auf der Startseite steht dieselbe Liste.
+- Wer Zugriff auf das Gerät hat, kann die gemerkten Veranstaltungen öffnen. Die Liste fragt den Server nicht ab, deshalb verlängert sie die Löschfrist nicht. Eine nicht mehr erreichbare Veranstaltung wird erst beim Öffnen als solche markiert.
+
+## Seitenmenü und App
+
+Das Seitenmenü (Logo oben links) enthält von oben nach unten:
+
+- **App installieren:** ein Download-Symbol in der Kopfzeile des Menüs, links neben dem Schließen-Knopf. In Chrome, Edge und auf Android öffnet es den Installationsdialog des Browsers. Auf iPhone und iPad zeigt es eine kurze Anleitung („Teilen → Zum Home-Bildschirm“). Ist die App schon installiert oder bietet der Browser keine Installation an, fehlt das Symbol.
+- **Meine Veranstaltungen** mit Teilen-Schaltfläche bei der geöffneten Veranstaltung, „+“ zum Anlegen einer neuen Veranstaltung (öffnet die Startseite) und dem Bereich „Veranstaltung öffnen“ zum Einfügen eines Links oder Codes.
+- **App-Einstellungen** unten im Menü, nur für diesen Browser, als Schalter mit gleitender Markierung: Farbschema und Darstellung (System, Hell oder Dunkel). Das Logo übernimmt die Akzentfarbe des Farbschemas. Die Einstellungen der Veranstaltung (Name, Zeitraum, Mahlzeiten, Export, Löschung) stehen im Tab „Einstellungen“.
+- **Fußzeile** mit Version, GitHub, Doku und Lizenz. Sie steht auch auf der Startseite im Menü.
+
+Menü und Teilen-Dialog blenden weich ein und aus, außer das Gerät ist auf „Bewegung reduzieren“ eingestellt.
 
 ## Listen
 
@@ -145,7 +167,7 @@ Beim Update entfällt die alte Angabe „Von wem?“ bei Wünschen. Alte Packlis
 
 ## Datenbank-Migration
 
-Beim Start werden Datenbanken aus Vorversionen automatisch umgebaut. Anwesenheitszeiträume werden zu einzelnen
+Beim Start werden Datenbanken aus Vorversionen automatisch umgebaut. Neue Spalten (z. B. die Zeiten der Mahlzeiten) werden ergänzt, bestehende Veranstaltungen behalten die Standardzeiten. Anwesenheitszeiträume werden zu einzelnen
 Tagen, alte Wunsch-Arten werden aus der Person abgeleitet. Die Verteilung „Nur am Tag der Ausgabe“ entfällt. Betroffene
 Kategorien werden auf „Alle Ausgewählten teilen gleich“ gesetzt. Ein Backup vor dem Update ist trotzdem empfohlen.
 

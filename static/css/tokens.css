@@ -18,8 +18,9 @@
   --fs-s: 0.9rem; /* Bedienelemente, Hinweise, Beschriftungen */
   --fs-xs: 0.8rem; /* Tags und Kleinstes */
 }
+/* Dunkel: automatisch nach Gerät, außer die Darstellung ist fest auf "Hell" gestellt */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #141a26;
     --card: #1d2535;
     --ink: #eef1f6;
@@ -29,6 +30,20 @@
     --danger: #ff8a80;
     --line: #2c3850;
   }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141a26;
+  --card: #1d2535;
+  --ink: #eef1f6;
+  --muted: #9aa4b8;
+  --accent: #5fb89f;
+  --on-accent: #0f1f1a;
+  --danger: #ff8a80;
+  --line: #2c3850;
 }
 * {
   box-sizing: border-box;

@@ -1,7 +1,7 @@
 "use strict";
 const REPO_URL = "https://github.com/phil-bot/der-plan";
 // Der Zugang ist der Magic-Link (.../<Code>) in der Adresszeile. Er bleibt dort stehen.
-// Es gibt keine Liste und keine Übersicht von Veranstaltungen, auch nicht im Browser.
+// Der Server kennt keine Liste von Veranstaltungen. Merken kann sich nur dieser Browser (js/ui/verlauf.js).
 // Beide Formen gelten: .../<Code> (neu) und .../?t=<Code> (bisher)
 const PATH_CODE = (location.pathname.match(/\/([A-Za-z0-9_-]{20,})$/) || [])[1];
 const TOKEN = new URLSearchParams(location.search).get("t") || PATH_CODE || "";

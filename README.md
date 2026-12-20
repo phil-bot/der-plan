@@ -15,7 +15,8 @@
 
 - Kosten fair teilen (Faktor je Teilnehmer, Anwesenheitstage)
 - Essensplan mit Rezepten und automatischer Einkaufsliste
-- Packlisten, Wünsche und Anwesenheit
+- Packlisten, Wünsche und Anwesenheit (Anreise und Abreise fließen in die Mengen je Mahlzeit ein)
+- Mehrere Veranstaltungen im Browser merken (Seitenmenü mit Teilen und App-Einstellungen)
 - Zugang per Magic-Link, keine Benutzerkonten
 - Docker und SQLite, installierbar als App (PWA)
 

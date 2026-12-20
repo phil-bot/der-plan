@@ -54,7 +54,7 @@ async function anwesenheit(view) {
   const calendar = `
   <section class="card calendar-wrap" aria-label="Anwesenheit als Kalender">
     <h2 class="cal-title">Anwesenheit</h2>
-    <p class="muted cal-note">Ein Tippen auf ein Feld schaltet die Anwesenheit um. Die Uhr vorn steht für die Ankunft, die Uhr hinten für die Abreise.</p>
+    <p class="muted cal-note">Ein Tippen auf ein Feld schaltet die Anwesenheit um. Die Uhr vorn steht für die Ankunft, die Uhr hinten für die Abreise. Die Uhrzeiten bestimmen, bei welchen Mahlzeiten jemand mitgezählt wird.</p>
     <div class="cal-scroll"><table class="cal">
       <thead><tr><th scope="col">Teilnehmer</th>${days.map((d) => `<th scope="col">${dayLabel(d)}</th>`).join("")}</tr></thead>
       <tbody>${

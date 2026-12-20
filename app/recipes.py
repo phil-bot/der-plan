@@ -1,14 +1,38 @@
 """Rezepte: Mengen auf die Anwesenden hochrechnen und über alle Essen zusammenzählen."""
 import math
 
+from app.db import get_meal_times
+
 BASE = {"kg": ("g", 1000), "l": ("ml", 1000)}
 
 
-def day_persons(conn, eid):
-    """{Tag: Summe der Faktoren der Anwesenden}. Tage ohne Eintrag fehlen."""
-    return {r["day"]: r["n"] for r in conn.execute(
-        "SELECT pr.day, SUM(pa.factor) AS n FROM presence pr JOIN participants pa ON pa.id = pr.participant_id "
-        "WHERE pr.event_id = ? GROUP BY pr.day HAVING SUM(pa.factor) > 0", (eid,))}
+def meal_persons(conn, eid):
+    """{Tag: {Mahlzeit: Summe der Faktoren der Mitessenden}}. Tage ohne Anwesenheit fehlen.
+
+    Die Ankunft gilt am ersten, die Abreise am letzten Anwesenheitstag der Person. Wer bis einschließlich
+    zur Uhrzeit der Mahlzeit ankommt, isst mit. Wer zur Uhrzeit der Mahlzeit oder davor abreist, nicht mehr.
+    Ohne eingetragene Uhrzeit ist die Person ganztägig dabei.
+    """
+    times = get_meal_times(conn, eid)
+    rows = conn.execute(
+        "SELECT pr.participant_id AS pid, pr.day, pr.time_from, pr.time_to, pa.factor FROM presence pr "
+        "JOIN participants pa ON pa.id = pr.participant_id WHERE pr.event_id = ? AND pa.factor > 0 "
+        "ORDER BY pr.day", (eid,)).fetchall()
+    span = {}
+    for r in rows:
+        first, last = span.get(r["pid"], (r["day"], r["day"]))
+        span[r["pid"]] = (min(first, r["day"]), max(last, r["day"]))
+    out = {}
+    for r in rows:
+        first, last = span[r["pid"]]
+        day = out.setdefault(r["day"], {slot: 0.0 for slot in times})
+        for slot, t in times.items():
+            if r["day"] == first and r["time_from"] and r["time_from"] > t:
+                continue
+            if r["day"] == last and r["time_to"] and r["time_to"] <= t:
+                continue
+            day[slot] += r["factor"]
+    return out
 
 
 def recipes_list(conn, eid):
@@ -73,16 +97,19 @@ def spoon_amount(name, spoon, weighed):
 def shopping_ingredients(conn, eid):
     """Eine Zeile je Zutat und Einheit. Der Haken gilt nur, solange die Menge nicht gestiegen ist."""
     recipes = {r["id"]: r for r in recipes_list(conn, eid)}
-    persons = day_persons(conn, eid)
+    persons = meal_persons(conn, eid)
     checks = {r["key"]: r["amount"] for r in conn.execute(
         "SELECT key, amount FROM shopping_checks WHERE event_id = ?", (eid,))}
     lines = {}
     # Zutaten, die auch in g oder kg angegeben sind
     weighed = {i["name"].casefold() for r in recipes.values() for i in r["items"] if i["unit"] in ("g", "kg")}
-    for m in conn.execute("SELECT day, recipe_id FROM meals WHERE event_id = ? AND recipe_id IS NOT NULL "
+    for m in conn.execute("SELECT day, slot, recipe_id FROM meals WHERE event_id = ? AND recipe_id IS NOT NULL "
                           "ORDER BY day, id", (eid,)).fetchall():
         recipe = recipes[m["recipe_id"]]
-        for i in scaled(recipe, persons.get(m["day"])):
+        n = persons.get(m["day"], {}).get(m["slot"])
+        if n == 0:  # zu dieser Mahlzeit ist niemand da (Ankunft später oder Abreise früher)
+            continue
+        for i in scaled(recipe, n):
             unit, mult = BASE.get(i["unit"], (i["unit"], 1))
             spoon = i["unit"].strip().lower()
             if spoon in SPOONS:
@@ -92,7 +119,7 @@ def shopping_ingredients(conn, eid):
                                           "open": False, "from": []})
             if i["amount"] is not None:
                 line["amount"] += i["amount"] * mult
-            elif m["day"] not in persons:
+            elif n is None:
                 line["open"] = True
             if recipe["name"] not in line["from"]:
                 line["from"].append(recipe["name"])

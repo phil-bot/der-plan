@@ -8,10 +8,15 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import secrets
 import sqlite3
 
 DEFAULT_LISTS = ["Mitbringsel", "Spiele"]  # nur für neue Veranstaltungen
+# Uhrzeiten der Mahlzeiten: Wer vorher abreist oder später ankommt, isst nicht mit
+MEAL_ORDER = ("morgens", "mittags", "kuchen", "abends")
+DEFAULT_MEAL_TIMES = {"morgens": "08:00", "mittags": "12:30", "kuchen": "15:30", "abends": "18:30"}
+TIME_RE = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 
 SCHEMA = """
 PRAGMA foreign_keys = ON;
@@ -22,7 +27,8 @@ CREATE TABLE IF NOT EXISTS events (
     date_to TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     last_access TEXT NOT NULL DEFAULT (date('now')),
-    contact_email TEXT NOT NULL DEFAULT ''
+    contact_email TEXT NOT NULL DEFAULT '',
+    meal_times TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS access_tokens (
     id INTEGER PRIMARY KEY,
@@ -149,6 +155,7 @@ def connect(path=None):
 def add_missing_columns(conn):
     """Ergänzt neue Spalten in bestehenden Datenbanken."""
     for table, column, ddl in (
+            ("events", "meal_times", "TEXT NOT NULL DEFAULT ''"),
             ("participants", "factor", "REAL NOT NULL DEFAULT 1"),
             ("presence", "time_from", "TEXT NOT NULL DEFAULT ''"),
             ("presence", "time_to", "TEXT NOT NULL DEFAULT ''"),
@@ -158,6 +165,36 @@ def add_missing_columns(conn):
     # Links an Gerichten entfallen: sie wandern in die Notizen
     conn.execute("UPDATE meals SET details = TRIM(details || char(10) || link, char(10)), link = '' WHERE link != ''")
     conn.commit()
+
+
+def clean_meal_times(value):
+    """Prüft die Uhrzeiten der Mahlzeiten und gibt {Mahlzeit: 'HH:MM'} zurück (ValueError bei Fehlern)."""
+    if not isinstance(value, dict):
+        raise ValueError("Die Zeiten der Mahlzeiten haben ein unerwartetes Format")
+    times = {}
+    for slot in MEAL_ORDER:
+        t = str(value.get(slot) or "").strip()
+        if not TIME_RE.fullmatch(t):
+            raise ValueError("Bitte alle Uhrzeiten der Mahlzeiten als HH:MM angeben")
+        times[slot] = t
+    ordered = [times[slot] for slot in MEAL_ORDER]
+    if any(a >= b for a, b in zip(ordered, ordered[1:])):
+        raise ValueError("Die Mahlzeiten müssen zeitlich aufeinander folgen: Morgens, Mittags, Kuchen, Abends")
+    return times
+
+
+def meal_times_column(times):
+    """Wert für die Spalte: leer bedeutet Standardzeiten."""
+    return "" if times == DEFAULT_MEAL_TIMES else json.dumps(times)
+
+
+def get_meal_times(conn, eid):
+    """Uhrzeiten der Mahlzeiten dieser Veranstaltung (Standard, solange nichts eigenes gespeichert ist)."""
+    row = conn.execute("SELECT meal_times FROM events WHERE id = ?", (eid,)).fetchone()
+    try:
+        return clean_meal_times(json.loads(row["meal_times"])) if row and row["meal_times"] else dict(DEFAULT_MEAL_TIMES)
+    except ValueError:
+        return dict(DEFAULT_MEAL_TIMES)
 
 
 def add_default_lists(conn, eid):
@@ -217,7 +254,8 @@ def create_event(conn, name, date_from="", date_to=""):
 
 
 def copy_structure(conn, src, dst):
-    """Kopiert Teilnehmer, Kostenkategorien und Listen. Alles andere bleibt leer."""
+    """Kopiert Teilnehmer, Kostenkategorien, Rezepte, Listen und Mahlzeiten-Zeiten. Alles andere bleibt leer."""
+    conn.execute("UPDATE events SET meal_times = (SELECT meal_times FROM events WHERE id = ?) WHERE id = ?", (src, dst))
     pmap = {}
     for p in conn.execute("SELECT id, name, group_name, factor FROM participants WHERE event_id = ? ORDER BY id", (src,)).fetchall():
         cur = conn.execute("INSERT INTO participants (event_id, name, group_name, factor) VALUES (?, ?, ?, ?)",

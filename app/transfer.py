@@ -10,6 +10,7 @@ import re
 import sqlite3
 
 from app.costs import participants_json
+from app.db import clean_meal_times, get_meal_times, meal_times_column
 from app.recipes import recipes_list
 
 FORMAT = "der-plan-export"
@@ -58,7 +59,8 @@ def export_event(conn, eid):
         "format": FORMAT,
         "version": VERSION,
         "exported_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "event": {"name": ev["name"], "date_from": ev["date_from"], "date_to": ev["date_to"]},
+        "event": {"name": ev["name"], "date_from": ev["date_from"], "date_to": ev["date_to"],
+                  "meal_times": get_meal_times(conn, eid)},
         "participants": [{"name": p["name"], "group": p["group_name"], "factor": p["factor"]} for p in parts],
         "categories": [{
             "name": c["name"],
@@ -212,6 +214,11 @@ def _import(conn, data, target=None):
     if df and dt and dt < df:
         raise TransferError("Das Enddatum liegt vor dem Startdatum")
 
+    try:  # Dateien ohne Zeiten (ältere Exporte) bekommen die Standardzeiten
+        meal_times = meal_times_column(clean_meal_times(ev["meal_times"])) if ev.get("meal_times") else ""
+    except ValueError as e:
+        raise TransferError(str(e))
+
     def in_range(day, field):
         if not df:
             raise TransferError(f"{field}: Die Veranstaltung hat keinen Zeitraum")
@@ -227,10 +234,12 @@ def _import(conn, data, target=None):
         return table[value]
 
     if target is None:
-        eid = conn.execute("INSERT INTO events (name, date_from, date_to) VALUES (?, ?, ?)", (name, df, dt)).lastrowid
+        eid = conn.execute("INSERT INTO events (name, date_from, date_to, meal_times) VALUES (?, ?, ?, ?)",
+                           (name, df, dt, meal_times)).lastrowid
     else:
         eid = target
-        conn.execute("UPDATE events SET name = ?, date_from = ?, date_to = ? WHERE id = ?", (name, df, dt, eid))
+        conn.execute("UPDATE events SET name = ?, date_from = ?, date_to = ?, meal_times = ? WHERE id = ?",
+                     (name, df, dt, meal_times, eid))
         for table in WIPE_ORDER:
             conn.execute(f"DELETE FROM {table} WHERE event_id = ?", (eid,))
 

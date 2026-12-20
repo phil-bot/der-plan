@@ -62,9 +62,9 @@ static/
   sw.js          Service Worker (Shell-Cache, nie API)
   css/           tokens, layout, controls, components, views, themes
   js/core/       config (TOKEN, TABS, SLOTS), dom (Helfer, api, act, Icons), datum, refresh
-  js/ui/         wiederverwendbare UI-Teile (formulare, karte, personen, teilen, faktor, farben)
+  js/ui/         wiederverwendbare UI-Teile (formulare, karte, personen, teilen, faktor, farben, installieren, verlauf mit Seitenmenü)
   js/views/      ein Tab je Datei (kosten, einkauf, essen, listen, anwesenheit, planung, einstellungen)
-  js/app.js      Tabs, Rendering, Start (Anlegen/Import), Kopf- und Fußzeile
+  js/app.js      Tabs, Rendering, Start (Anlegen/Import), Kopfzeile, Fußzeile im Seitenmenü
 tests/           test_api.py (Server im Thread, temporäre DB), test_costs.py (reine Logik)
 docs/ANLEITUNG.md  ausführliche Anleitung (Zugang, Funktionen, Aufbewahrung, CLI)
 demo-import.json   anonymisierte Beispieldaten für den Import
@@ -114,7 +114,7 @@ demo-import.json   anonymisierte Beispieldaten für den Import
 
 - Workflow `.github/workflows/docker-publish.yml`: Tests → Multi-Arch-Build (amd64, arm64) → Push nach `ghcr.io/phil-bot/der-plan` → bei Versions-Tags GitHub-Release.
 - Tags: `edge` (main), `latest` nur bei stabilen Version-Tags `vX.Y.Z` (Tags mit Bindestrich wie `v1.1.0-rc1` sind Vorabversionen), dazu `X.Y.Z`, `X.Y` und `sha`. Pull Requests bauen, pushen aber nicht.
-- Die Version im Footer kommt aus dem Build-Argument `APP_VERSION` (Git-Tag, sonst `dev`) über die Umgebungsvariable und `GET /api/event`.
+- Die Version in der Fußzeile des Seitenmenüs kommt aus dem Build-Argument `APP_VERSION` (Git-Tag, sonst `dev`) über die Umgebungsvariable und `GET /api/version` (ohne Anmeldung, damit sie auch auf der Startseite im Seitenmenü steht) sowie `GET /api/event`.
 - Das Image läuft als Benutzer `appuser` (UID 1000), Daten im Volume `/data`.
 
 ## Dokumentation

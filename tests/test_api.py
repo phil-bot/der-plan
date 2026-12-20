@@ -81,6 +81,13 @@ def test_access():
     assert ev["app_version"] and ok("GET", "/event", R)["app_version"] == ev["app_version"]
 
 
+def test_version_is_public():
+    # Ohne Token erreichbar und liefert nur die Version, sonst nichts
+    status, data = call("GET", "/version")
+    assert status == 200 and list(data) == ["app_version"]
+    assert data["app_version"] == ok("GET", "/event", W)["app_version"]
+
+
 def test_no_seed_data():
     assert ok("GET", "/costs", W)["categories"] == []
     assert ok("GET", "/shopping", W) == []
@@ -478,6 +485,79 @@ def test_rooms_and_rides():
     assert ok("GET", "/export", W)["rides"] == snapshot["rides"]
     assert ok("GET", "/export", W)["rooms"] == snapshot["rooms"]
     assert any(r["time_from"] == "14:00" for r in ok("GET", "/presence", W))
+
+
+def test_meal_times_arrival_departure_shopping_and_export():
+    c = connect(os.environ["DB_PATH"])
+    eid = create_event(c, "Zeiten", "2027-02-01", "2027-02-03")
+    t = new_token(c, eid, "write")
+    for n, f in (("X", "1"), ("Y", "1"), ("Z", "0,5")):
+        ok("POST", "/participants", t, {"name": n, "factor": f})
+    people = {p["name"]: p["id"] for p in ok("GET", "/participants", t)}
+    for n in people:
+        for d in ("2027-02-01", "2027-02-02"):
+            ok("PUT", "/presence", t, {"participant_id": people[n], "day": d, "present": True})
+    # Y kommt am ersten Tag um 14:00, Z reist am letzten Tag um 12:30 ab (genau zur Mittagszeit)
+    ok("PUT", "/presence", t, {"participant_id": people["Y"], "day": "2027-02-01", "present": True, "time_from": "14:00", "time_to": ""})
+    ok("PUT", "/presence", t, {"participant_id": people["Z"], "day": "2027-02-02", "present": True, "time_from": "", "time_to": "12:30"})
+    rid = ok("POST", "/recipes", t, {"name": "Brei", "persons": 1, "items": [{"amount": 100, "unit": "g", "name": "Mehl"}]})[0]["id"]
+    for day, slot in (("2027-02-01", "morgens"), ("2027-02-01", "mittags"), ("2027-02-01", "kuchen"),
+                      ("2027-02-01", "abends"), ("2027-02-02", "morgens"), ("2027-02-02", "mittags"),
+                      ("2027-02-03", "morgens")):
+        ok("POST", "/meals", t, {"day": day, "slot": slot, "recipe_id": rid})
+    got = {(m["day"], m["slot"]): m["persons"] for m in ok("GET", "/meals", t)}
+    assert got[("2027-02-01", "morgens")] == 1.5 and got[("2027-02-01", "mittags")] == 1.5  # Y noch nicht da
+    assert got[("2027-02-01", "kuchen")] == 2.5 and got[("2027-02-01", "abends")] == 2.5  # Ankunft 14:00 isst Kuchen mit
+    assert got[("2027-02-02", "morgens")] == 2.5 and got[("2027-02-02", "mittags")] == 2.0  # Abreise 12:30 isst nicht mehr mit
+    assert got[("2027-02-03", "morgens")] is None  # an dem Tag ist niemand eingetragen
+    line = next(x for x in ok("GET", "/shopping", t) if x["name"] == "Mehl")
+    assert line["quantity"] == "1,25 kg" and line["open"], line  # 150+150+250+250+250+200 g, offener Tag am Ende
+
+    # Standardzeiten, Prüfungen und eigene Zeiten
+    info = ok("GET", "/event", t)
+    assert info["meal_times"] == info["meal_times_default"] == {"morgens": "08:00", "mittags": "12:30", "kuchen": "15:30", "abends": "18:30"}
+    bad = {"morgens": "10:00", "mittags": "09:00", "kuchen": "15:30", "abends": "18:30"}
+    assert call("PATCH", "/event/meal-times", t, bad)[0] == 400
+    assert call("PATCH", "/event/meal-times", t, {**info["meal_times"], "abends": "25:00"})[0] == 400
+    assert call("PATCH", "/event/meal-times", t, {"morgens": "08:00"})[0] == 400
+    r = new_token(c, eid, "read")
+    assert call("PATCH", "/event/meal-times", r, info["meal_times"])[0] == 403
+    mine = {"morgens": "07:00", "mittags": "12:00", "kuchen": "15:00", "abends": "18:00"}
+    assert ok("PATCH", "/event/meal-times", t, mine)["meal_times"] == mine
+    got = {(m["day"], m["slot"]): m["persons"] for m in ok("GET", "/meals", t)}
+    assert got[("2027-02-01", "kuchen")] == 2.5 and got[("2027-02-02", "mittags")] == 2.5  # Abreise 12:30 > 12:00: isst mit
+    assert ok("GET", "/event", r)["meal_times"] == mine
+    snapshot = ok("GET", "/export", t)
+    assert snapshot["event"]["meal_times"] == mine
+    ok("PATCH", "/event/meal-times", t, {"reset": True})
+    assert ok("GET", "/event", t)["meal_times"] == info["meal_times_default"]
+    ok("POST", "/event/import", t, {"data": snapshot})
+    assert ok("GET", "/event", t)["meal_times"] == mine
+    del snapshot["event"]["meal_times"]  # ältere Exporte ohne Zeiten
+    ok("POST", "/event/import", t, {"data": snapshot})
+    assert ok("GET", "/event", t)["meal_times"] == info["meal_times_default"]
+
+    # Niemand da: keine Mengen und keine Einkaufszeile
+    eid2 = create_event(c, "Spaet", "2027-03-01", "2027-03-01")
+    t2 = new_token(c, eid2, "write")
+    w = ok("POST", "/participants", t2, {"name": "W"})[0]["id"]
+    ok("PUT", "/presence", t2, {"participant_id": w, "day": "2027-03-01", "present": True, "time_from": "20:00", "time_to": ""})
+    rid2 = ok("POST", "/recipes", t2, {"name": "Brei", "persons": 1, "items": [{"amount": 100, "unit": "g", "name": "Mehl"}]})[0]["id"]
+    meal = ok("POST", "/meals", t2, {"day": "2027-03-01", "slot": "morgens", "recipe_id": rid2})[0]
+    assert meal["persons"] == 0 and meal["ingredients"][0]["quantity"] == ""
+    assert not [x for x in ok("GET", "/shopping", t2) if x["name"] == "Mehl"]
+
+
+def test_copy_keeps_meal_times():
+    c = connect(os.environ["DB_PATH"])
+    src = create_event(c, "Vorlage", "2027-04-01", "2027-04-02")
+    ts = new_token(c, src, "write")
+    mine = {"morgens": "09:00", "mittags": "13:00", "kuchen": "16:00", "abends": "19:00"}
+    ok("PATCH", "/event/meal-times", ts, mine)
+    dst = create_event(c, "Kopie", "2027-05-01", "2027-05-02")
+    from app.db import copy_structure, get_meal_times
+    copy_structure(c, src, dst)
+    assert get_meal_times(c, dst) == mine
 
 
 if __name__ == "__main__":

@@ -9,6 +9,8 @@ async function einstellungen(view) {
       </form>
       <p class="muted">${EVENT.has_contact_email ? "Vor der Löschung geht ein Export an diese Adresse." : "Ohne Adresse wird ohne Export gelöscht."}</p>`
     : `<p class="muted">${EVENT.has_contact_email ? "Vor der Löschung geht ein Export an die hinterlegte Adresse." : "Ohne Adresse wird ohne Export gelöscht."}</p>`;
+  const mt = EVENT.meal_times;
+  const isDefault = SLOTS.every(([k]) => mt[k] === EVENT.meal_times_default[k]);
   view.innerHTML = `
   <section class="card">
     <h2>Name und Zeitraum</h2>
@@ -21,12 +23,13 @@ async function einstellungen(view) {
     <p class="muted">Der Zeitraum bestimmt die Tage in Essensplan und Anwesenheit. Beide Daten angeben oder beide leer lassen.</p>
   </section>
   <section class="card">
-    <h2>Darstellung</h2>
-    <label>Farbschema (nur in diesem Browser) <select id="palette" data-allow-read>${PALETTES.map(([k, l]) => `<option value="${k}" ${k === (document.documentElement.dataset.palette || "") ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-  </section>
-  <section class="card">
-    <h2>Teilen</h2>
-    <div class="stack" id="shareBox"></div>
+    <h2>Zeiten der Mahlzeiten</h2>
+    <form class="row ev-form" id="mtForm">
+      ${SLOTS.map(([k, label]) => `<label class="date">${label} <input name="${k}" type="time" required value="${esc(mt[k])}"></label>`).join("")}
+      ${ibtn("save", "Speichern", { type: "submit" })}
+      ${write && !isDefault ? `<button class="btn ghost" type="button" id="mtReset">Standard</button>` : ""}
+    </form>
+    <p class="muted">Anreise und Abreise (Uhrzeit in der Anwesenheit) bestimmen, bei welchen Mahlzeiten jemand mitgezählt wird. Wer bis zu dieser Uhrzeit angekommen ist, isst mit. Wer zu dieser Uhrzeit oder davor abreist, nicht mehr. Das gilt für Mengen im Essensplan und in der Einkaufsliste, nicht für die Kosten (dort zählen Anwesenheitstage).</p>
   </section>
   <section class="card">
     <h2>Export und Import</h2>
@@ -49,8 +52,6 @@ async function einstellungen(view) {
       <button class="btn danger" type="button" id="deleteBtn">${icon("trash")}Jetzt endgültig löschen</button>
     </div>
   </section>`;
-  renderShare($("#shareBox"));
-  $("#palette").onchange = (ev) => setPalette(ev.target.value);
   wireFilePickers();
 
   $("#evForm").onsubmit = async (ev) => {
@@ -64,6 +65,27 @@ async function einstellungen(view) {
       /* Hinweis zeigt act() */
     }
   };
+  $("#mtForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    try {
+      EVENT = await act("PATCH", "/event/meal-times", formData(ev.target));
+      toast("Gespeichert");
+      einstellungen(view);
+    } catch (e) {
+      /* Hinweis zeigt act() */
+    }
+  };
+  const mtReset = $("#mtReset");
+  if (mtReset)
+    mtReset.onclick = async () => {
+      try {
+        EVENT = await act("PATCH", "/event/meal-times", { reset: true });
+        toast("Standardzeiten gesetzt");
+        einstellungen(view);
+      } catch (e) {
+        /* Hinweis zeigt act() */
+      }
+    };
   const cf = $("#contactForm");
   if (cf)
     cf.onsubmit = async (ev) => {
@@ -130,12 +152,12 @@ async function einstellungen(view) {
     } catch (e) {
       return;
     }
+    forgetEvent(TOKEN);
     renderGone();
   };
 }
 function renderGone() {
   $("#who").textContent = "DER PLAN";
-  $("#shareSlot").innerHTML = "";
   $("#tabs").innerHTML = "";
   $("#view").innerHTML = `<section class="card"><h2>Veranstaltung gelöscht</h2>
     <p>Die Veranstaltung und ihre Links sind entfernt. Eine neue Veranstaltung legt man auf der Startseite an oder importiert eine Exportdatei.</p></section>`;

@@ -3,8 +3,9 @@
 function currentLink() {
   return `${location.origin}${BASE_PATH}${encodeURIComponent(TOKEN)}`;
 }
+// Steht im Seitenmenü bei der geöffneten Veranstaltung
 function shareButton() {
-  return ibtn("share", "Teilen", {
+  return ibtn("share", "Veranstaltung teilen", {
     cls: "ghost",
     attrs: "data-share-open data-allow-read",
   });
@@ -40,7 +41,7 @@ function linkBlock(title, url, note, extra = "") {
     <p class="muted">${esc(note)}</p>
   </div>`;
 }
-// Beide Links untereinander: im Teilen-Dialog der Kopfzeile und in den Einstellungen (ohne Popup)
+// Beide Links untereinander im Teilen-Dialog
 function shareHtml() {
   const write = ROLE === "write";
   const readUrl = write ? EVENT.read_url : currentLink();
@@ -128,9 +129,18 @@ async function openShareDialog() {
   </form>`;
   document.body.append(dlg);
   dlg.addEventListener("close", () => dlg.remove());
+  animateDialog(dlg);
+  dlg.querySelector("form").addEventListener("submit", (ev) => {
+    ev.preventDefault(); // Schließen-Knopf: erst ausblenden
+    closeDialog(dlg);
+  });
   renderShare(dlg.querySelector("[data-share-body]"));
   dlg.showModal();
 }
 function onDocClick(ev) {
-  if (ev.target.closest("[data-share-open]")) openShareDialog();
+  const btn = ev.target.closest("[data-share-open]");
+  if (!btn) return;
+  const menu = btn.closest("dialog");
+  if (menu) closeDialog(menu); // Seitenmenü ausblenden, dann den Teilen-Dialog zeigen
+  openShareDialog();
 }

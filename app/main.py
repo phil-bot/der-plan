@@ -19,9 +19,10 @@ from pathlib import Path
 from urllib.parse import urlparse, unquote
 
 from app import mail, retention, transfer
-from app.recipes import day_persons, recipes_list, scaled, amount_text, shopping_ingredients
+from app.recipes import meal_persons, recipes_list, scaled, amount_text, shopping_ingredients
 from app.costs import balances, expense_shares, settle, participants_json, places, ride_shares
-from app.db import connect, resolve, new_token, create_event, copy_structure, touch_event, read_link_token, revoke_read_tokens
+from app.db import (connect, resolve, new_token, create_event, copy_structure, touch_event, read_link_token,
+                    revoke_read_tokens, get_meal_times, clean_meal_times, meal_times_column, DEFAULT_MEAL_TIMES)
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 BOOT = str(int(time.time()))  # nach Neustart laden alle Clients einmal neu
@@ -216,6 +217,12 @@ def finish_create(conn, eid, email, keep=False):
 
 
 # ---------- Veranstaltungen ----------
+@route("GET", r"/api/version", auth=False)
+def version_info(ctx, _):
+    """Nur die Version des Images, ohne Anmeldung (für das Seitenmenü, auch auf der Startseite)."""
+    return {"app_version": app_version()}
+
+
 @route("POST", r"/api/events", auth=False)
 def create_event_route(ctx, _):
     d, conn = ctx["body"], ctx["conn"]
@@ -259,7 +266,8 @@ def event_info(ctx, _):
     info = {"id": e["id"], "name": e["name"], "date_from": e["date_from"], "date_to": e["date_to"],
             "role": ctx["role"], "last_access": retention.last_use(e["last_access"], e["created_at"]).isoformat(),
             "delete_on": until.isoformat(), "days_left": (until - datetime.date.today()).days,
-            "has_contact_email": bool(e["contact_email"]), "app_version": app_version()}
+            "has_contact_email": bool(e["contact_email"]), "app_version": app_version(),
+            "meal_times": get_meal_times(conn, ctx["eid"]), "meal_times_default": DEFAULT_MEAL_TIMES}
     if ctx["role"] == "write":  # Adresse und Lese-Link sieht nur, wer schreiben darf
         info["contact_email"] = e["contact_email"]
         token = read_link_token(conn, ctx["eid"])
@@ -278,6 +286,19 @@ def update_event(ctx, _):
         raise ApiError(400, "Das Enddatum liegt vor dem Startdatum")
     conn.execute("UPDATE events SET name = ?, date_from = ?, date_to = ? WHERE id = ?", (name, df, dt, eid))
     conn.commit()
+    return event_info(ctx, None)
+
+
+@route("PATCH", r"/api/event/meal-times", write=True)
+def set_meal_times(ctx, _):
+    """Uhrzeiten der Mahlzeiten setzen. Mit {"reset": true} gelten wieder die Standardzeiten."""
+    d = ctx["body"]
+    try:
+        times = dict(DEFAULT_MEAL_TIMES) if d.get("reset") else clean_meal_times(d)
+    except ValueError as e:
+        raise ApiError(400, str(e))
+    ctx["conn"].execute("UPDATE events SET meal_times = ? WHERE id = ?", (meal_times_column(times), ctx["eid"]))
+    ctx["conn"].commit()
     return event_info(ctx, None)
 
 
@@ -590,11 +611,12 @@ def meals_list(conn, eid):
     for m in meals:
         m["items"] = by_meal.get(m["id"], [])
     recipes = {r["id"]: r for r in recipes_list(conn, eid)}
-    persons = day_persons(conn, eid)
+    persons = meal_persons(conn, eid)
     for m in meals:
         recipe = recipes.get(m["recipe_id"])
         if recipe:
-            m["persons"] = persons.get(m["day"])
+            # None: an dem Tag ist noch niemand eingetragen. 0: zu dieser Mahlzeit ist niemand da.
+            m["persons"] = persons.get(m["day"], {}).get(m["slot"])
             m["recipe"] = recipe
             m["ingredients"] = [{"name": i["name"], "quantity": amount_text(i["amount"], i["unit"])}
                                 for i in scaled(recipe, m["persons"])]

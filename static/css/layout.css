@@ -1,9 +1,8 @@
-/* Kopfzeile */
+/* Kopfzeile: Logo (öffnet das Menü) und Name der Veranstaltung */
 .top {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: var(--gap);
+  gap: 6px; /* plus 4px Innenabstand des Buttons: 10px bis zum Namen */
   padding: 8px 16px;
   position: sticky;
   top: 0;
@@ -11,37 +10,48 @@
   border-bottom: 1px solid var(--line);
   z-index: 20;
 }
-.top h1 {
+/* Logo: Maske aus icon.svg, gefüllt mit der Akzentfarbe (folgt Farbschema und Darstellung) */
+.logo {
+  display: block;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  background: var(--accent);
+  -webkit-mask: url("../media/icon.svg") center / contain no-repeat;
+  mask: url("../media/icon.svg") center / contain no-repeat;
+}
+/* Titel in Kopfzeile (Name der Veranstaltung) und Menü (DER PLAN): gleiche Größe */
+.who,
+.drawer-head h2 {
   margin: 0;
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: inherit;
+  font-size: 1.35rem;
+  font-weight: 650;
+  line-height: 1.2;
 }
 .brand {
   display: flex;
   align-items: center;
-  gap: var(--gap);
-  max-width: 100%;
+  gap: 4px; /* Logo - Pfeil */
+  flex: 0 0 auto;
   min-height: 44px;
-  margin: 0 0 0 -4px;
-  padding: 4px 10px 4px 4px;
-  border: 0;
+  margin: 0 0 0 -4px; /* Logo bündig mit dem Inhalt */
+  padding: 4px;
+  border: 1px solid transparent;
   border-radius: var(--r);
   background: none;
-  color: var(--ink);
+  color: var(--muted);
   font: inherit;
-  text-align: left;
   cursor: pointer;
 }
-.brand img {
+.brand:hover {
+  border-color: var(--line);
+}
+.brand-arrow svg {
   display: block;
-  flex: 0 0 auto;
 }
 .who {
+  flex: 1 1 auto;
   min-width: 0;
-  font-size: 1.35rem;
-  font-weight: 650;
-  line-height: 1.2;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -52,20 +52,47 @@
     <link rel="stylesheet" href="css/components.css" />
     <link rel="stylesheet" href="css/views.css" />
     <link rel="stylesheet" href="css/themes.css" />
+    <script src="js/ui/farben.js"></script>
   </head>
   <body>
     <header class="top">
-      <h1>
-        <button type="button" id="brand" class="brand" title="Zur Startansicht">
-          <img src="media/icon.svg" alt="DER PLAN" width="32" height="32" />
-          <span id="who" class="who"></span>
-        </button>
-      </h1>
-      <div id="shareSlot"></div>
+      <button type="button" id="brand" class="brand" aria-haspopup="dialog" aria-label="Menü öffnen" title="Menü öffnen">
+        <span class="logo" aria-hidden="true"></span>
+        <span id="brandArrow" class="brand-arrow" aria-hidden="true"></span>
+      </button>
+      <h1 id="who" class="who"></h1>
     </header>
     <nav id="tabs" class="tabs" role="tablist"></nav>
     <main id="view" class="view"><p class="muted">Lade…</p></main>
-    <footer id="foot" class="foot"></footer>
+    <dialog id="drawer" class="drawer" aria-labelledby="drawerTitle">
+      <div class="drawer-head">
+        <h2 id="drawerTitle"><span class="logo" aria-hidden="true"></span>DER PLAN</h2>
+        <div class="drawer-actions">
+          <button type="button" id="installBtn" class="btn ghost icon" aria-label="App installieren" title="App installieren" hidden></button>
+          <button type="button" id="drawerClose" class="btn ghost icon" aria-label="Menü schließen" title="Menü schließen"></button>
+        </div>
+      </div>
+      <p class="muted" id="installHint" hidden>Teilen → Zum Home-Bildschirm</p>
+      <section class="drawer-sec" aria-labelledby="drawerEventsTitle">
+        <div class="drawer-row">
+          <h3 id="drawerEventsTitle">Meine Veranstaltungen</h3>
+          <a id="drawerHome" class="btn ghost icon" href="./" aria-label="Neue Veranstaltung anlegen" title="Neue Veranstaltung anlegen"></a>
+        </div>
+        <div id="drawerList" class="stack"></div>
+      </section>
+      <section class="drawer-sec drawer-settings" aria-labelledby="drawerSettingsTitle">
+        <h3 id="drawerSettingsTitle">App-Einstellungen</h3>
+        <div class="setting">
+          <span class="lbl" id="paletteLbl">Farbschema</span>
+          <div class="seg" id="palette" role="radiogroup" aria-labelledby="paletteLbl"></div>
+        </div>
+        <div class="setting">
+          <span class="lbl" id="themeLbl">Darstellung</span>
+          <div class="seg" id="theme" role="radiogroup" aria-labelledby="themeLbl"></div>
+        </div>
+      </section>
+      <footer id="foot" class="foot"></footer>
+    </dialog>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script src="js/core/config.js"></script>
     <script src="js/core/dom.js"></script>
@@ -76,7 +103,8 @@
     <script src="js/ui/personen.js"></script>
     <script src="js/ui/teilen.js"></script>
     <script src="js/ui/faktor.js"></script>
-    <script src="js/ui/farben.js"></script>
+    <script src="js/ui/installieren.js"></script>
+    <script src="js/ui/verlauf.js"></script>
     <script src="js/views/kosten.js"></script>
     <script src="js/views/einkauf.js"></script>
     <script src="js/views/essen.js"></script>

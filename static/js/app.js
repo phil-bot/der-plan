@@ -69,19 +69,17 @@ function hasUnsavedInput(view) {
 // ---------- Start: Anlegen und Import (Startseite) und Veranstaltung ----------
 function setHeader() {
   $("#who").textContent = EVENT.name + (ROLE === "read" ? " (nur lesen)" : "");
-  $("#shareSlot").innerHTML = shareButton();
+  rememberEvent(TOKEN, EVENT.name, ROLE);
   renderFooter();
 }
-// Fußzeile auf jeder Seite: Version (sobald bekannt), GitHub, Doku, Lizenz
+// Fußzeile im Seitenmenü: Version (sobald bekannt), GitHub, Doku, Lizenz
+let APP_VERSION = "";
 function renderFooter() {
   const ext = (href, text) =>
     `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
-  const version =
-    EVENT && EVENT.app_version
-      ? `<span>Version ${esc(EVENT.app_version)}</span>`
-      : "";
+  const v = APP_VERSION || (EVENT && EVENT.app_version) || "";
   $("#foot").innerHTML = [
-    version,
+    v ? `<span>Version ${esc(v)}</span>` : "",
     ext(REPO_URL, "GitHub"),
     ext(REPO_URL + "#readme", "Doku"),
     ext(REPO_URL + "/blob/main/LICENSE", "Lizenz"),
@@ -89,11 +87,25 @@ function renderFooter() {
     .filter(Boolean)
     .join("");
 }
+// Die Version kommt ohne Anmeldung vom Server, damit sie auch auf der Startseite im Menü steht
+async function loadVersion() {
+  try {
+    const res = await fetch("/api/version");
+    const data = await res.json();
+    APP_VERSION = typeof data.app_version === "string" ? data.app_version : "";
+  } catch {
+    /* offline: das Menü zeigt dann keine Version */
+  }
+  renderFooter();
+}
 function renderHome() {
   $("#who").textContent = "DER PLAN";
-  $("#shareSlot").innerHTML = "";
   $("#tabs").innerHTML = "";
   $("#view").innerHTML = `
+  <section class="card">
+    <h2>Meine Veranstaltungen</h2>
+    <div class="stack" id="homeEvents"></div>
+  </section>
   <div class="grid">
     <section class="card">
       <h2>Neue Veranstaltung</h2>
@@ -124,6 +136,7 @@ function renderHome() {
   </div>`;
 
   wireFilePickers();
+  renderEventList($("#homeEvents"), "");
   const sent = (form, message) => {
     form.innerHTML = `<p>${esc(message)} Öffne den Link aus der E-Mail. Er enthält den Schreib-Link und den Lese-Link.</p>`;
   };
@@ -164,7 +177,6 @@ function renderHome() {
 }
 function renderInvalid(message) {
   $("#who").textContent = "DER PLAN";
-  $("#shareSlot").innerHTML = "";
   $("#tabs").innerHTML = "";
   $("#view").innerHTML = `<section class="card"><h2>Zugang nicht möglich</h2>
     <p>${esc(message)}</p>
@@ -176,7 +188,38 @@ async function openEvent() {
   setHeader();
   await show(current);
 }
+// ---------- Start ----------
+async function start() {
+  setupDrawer();
+  loadVersion(); // ohne warten: das Menü füllt die Version nach
+  $("#tabs").onclick = (ev) => {
+    const b = ev.target.closest("[data-tab]");
+    if (b) show(b.dataset.tab);
+  };
+  if (!TOKEN) return renderHome();
+  try {
+    await openEvent();
+  } catch (e) {
+    if (e.status === 401) markEventInvalid(TOKEN); // nicht bei Netzfehlern
+    renderInvalid(e.message);
+    return;
+  }
+  document.addEventListener("click", onDocClick);
+  document.addEventListener("keydown", (ev) => {
+    if (
+      ev.key !== "Escape" ||
+      (editingShop === null && editingWish === null && editingList === null)
+    )
+      return;
+    editingShop = editingWish = editingList = null;
+    renderView($("#view")).catch(() => {});
+  });
+  setInterval(checkRevision, 3000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshIfIdle();
+  });
+  window.addEventListener("focus", refreshIfIdle);
+}
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("sw.js").catch(() => {});
 start();
-renderFooter();

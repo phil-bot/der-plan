@@ -76,6 +76,9 @@ function recipeInfo(meal, recipe) {
   else if (meal.persons === null)
     body = `<p class="muted">Für diesen Tag ist noch niemand anwesend. Trage zuerst die Anwesenheit ein.</p>
       <ul class="list">${meal.ingredients.map((i) => `<li>${esc(i.name)}</li>`).join("")}</ul>`;
+  else if (meal.persons === 0)
+    body = `<p class="muted">Zu dieser Mahlzeit ist niemand da (wegen Ankunft oder Abreise). Es werden keine Mengen eingekauft.</p>
+      <ul class="list">${meal.ingredients.map((i) => `<li>${esc(i.name)}</li>`).join("")}</ul>`;
   else
     body = `<p class="muted">Für ${fmtNum(Math.round(meal.persons * 100) / 100)} Personen (mit Faktor)</p>
       <ul class="list">${meal.ingredients.map((i) => `<li><span class="main">${esc(i.name)}${i.quantity ? ` <span class="muted">· ${esc(i.quantity)}</span>` : ""}</span></li>`).join("")}</ul>`;

@@ -12,8 +12,35 @@ const eur = (cents) =>
   (cents / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
 const ask = (msg) => window.confirm(msg);
 
+// Dialoge blenden aus, bevor sie sich schließen (kurze CSS-Animation, ohne "Bewegung reduzieren")
+function closeDialog(dlg) {
+  if (!dlg.open || dlg.classList.contains("closing")) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+    return dlg.close();
+  dlg.classList.add("closing");
+  let t;
+  const done = (ev) => {
+    if (ev && ev.target !== dlg) return; // Animationen von Kindelementen ignorieren
+    dlg.removeEventListener("animationend", done);
+    clearTimeout(t);
+    dlg.classList.remove("closing");
+    dlg.close();
+  };
+  dlg.addEventListener("animationend", done);
+  t = setTimeout(done, 400); // Sicherheitsnetz, falls keine Animation läuft
+}
+// Escape soll ebenfalls ausblenden statt sofort zu schließen
+function animateDialog(dlg) {
+  dlg.addEventListener("cancel", (ev) => {
+    ev.preventDefault();
+    closeDialog(dlg);
+  });
+}
+
 // Icons (Pfade im 24er-Raster). Jeder Icon-Button bekommt aria-label und title.
 const ICONS = {
+  chevron: "M7 10l5 5 5-5z",
+  install: "M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z",
   bed: "M7 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9a4 4 0 0 0-4-4z",
   car: "M19 6c-.2-.6-.8-1-1.4-1H6.4c-.7 0-1.2.4-1.4 1l-2 6v8h3v-2h12v2h3v-8l-2-6zM6.5 15a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm11 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM5 10l1.5-3.5h11L19 10H5z",
   edit: "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
@@ -77,7 +104,11 @@ async function api(method, path, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Fehler " + res.status);
+  if (!res.ok) {
+    const err = new Error(data.error || "Fehler " + res.status);
+    err.status = res.status;
+    throw err;
+  }
   return data;
 }
 async function act(method, path, body) {

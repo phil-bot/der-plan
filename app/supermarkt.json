@@ -20205,6 +20205,47 @@
         "beutel": 100,
         "packung": 300
       }
+    },
+    "schinkenwurst": {
+      "name": "Schinkenwurst",
+      "categoryId": "wurst_feinkost",
+      "unit": "g",
+      "units": [
+        "scheibe",
+        "g",
+        "packung",
+        "stk"
+      ],
+      "defaultUnit": "scheibe",
+      "density": 0.95
+    },
+    "schokostreusel": {
+      "name": "Schokostreusel",
+      "categoryId": "backen_gewuerze",
+      "unit": "g",
+      "units": [
+        "g",
+        "el",
+        "tl",
+        "packung",
+        "tasse"
+      ],
+      "defaultUnit": "g",
+      "density": 0.65
+    },
+    "weichkäse": {
+      "name": "Weichkäse",
+      "categoryId": "molkerei_kuehlung",
+      "unit": "g",
+      "units": [
+        "g",
+        "scheibe",
+        "stk",
+        "packung",
+        "el"
+      ],
+      "defaultUnit": "g",
+      "density": 0.95
     }
   },
   "synonyms": {
@@ -20240,6 +20281,7 @@
     "chia samen": "chiasamen",
     "chicken": "hähnchenbrust",
     "clementinen": "clementine",
+    "cocktailtomaten": "cherrytomaten",
     "color waschmittel": "waschmittel flüssig",
     "cornichons": "gewürzgurken",
     "creme fraiche": "crème fraîche",
@@ -20249,6 +20291,7 @@
     "cumin": "kreuzkümmel",
     "curry": "currypulver",
     "curryblatt": "kräuter",
+    "datteltomaten": "cherrytomaten",
     "dosentomaten": "gehackte tomaten",
     "dönerfleisch": "döner",
     "ei": "eier",
@@ -20335,6 +20378,8 @@
     "kichererbsen dose": "kichererbsen",
     "kidney bohnen": "kidneybohnen",
     "kirsche": "kirschen",
+    "kirschtomate": "cherrytomaten",
+    "kirschtomaten": "cherrytomaten",
     "kiwis": "kiwi",
     "klarsichtfolie": "frischhaltefolie",
     "klebstreifen": "klebeband",
@@ -20352,6 +20397,7 @@
     "kristallzucker": "zucker",
     "kräuterseitling": "kräuterseitlinge",
     "käse gerieben": "reibekäse",
+    "käse weich": "weichkäse",
     "küchenpapier": "küchenrolle",
     "kümmel": "kreuzkümmel",
     "lachs filet": "lachsfilet",
@@ -20458,17 +20504,25 @@
     "schalotten": "schalotte",
     "schaschlikspieße": "schaschlik",
     "schaschlikstäbchen": "holzspieße",
+    "schinken wurst": "schinkenwurst",
     "schinkenspeck": "speck",
     "schlagobers": "schlagsahne",
     "schmant": "schmand",
     "schnitzel": "schweineschnitzel",
+    "schoko streusel": "schokostreusel",
     "schoko-nuss-creme": "nuss-nougat-creme",
+    "schokoladenraspel": "schokostreusel",
+    "schokoladenstreusel": "schokostreusel",
+    "schokoraspeln": "schokostreusel",
+    "schrimp": "garnelen",
+    "schrimps": "garnelen",
     "schrippe": "brötchen",
     "schupfnudel": "schupfnudeln",
     "schwarzer pfeffer": "pfeffer",
     "schweinehack": "hackfleisch",
     "semmel": "brötchen",
     "semmeln": "brötchen",
+    "shrimp": "garnelen",
     "shrimps": "garnelen",
     "sodawasser": "mineralwasser",
     "soja sauce": "sojasauce",
@@ -20494,6 +20548,7 @@
     "stilles wasser": "wasser",
     "strauß": "blumen",
     "streukäse": "reibekäse",
+    "streusel schoko": "schokostreusel",
     "suppenknochen": "markknochen",
     "tabs": "spülmaschinentabs",
     "teigling": "sauerteig",
@@ -20539,7 +20594,7 @@
     "weckgläser": "einmachgläser",
     "weckle": "brötchen",
     "weckringe": "gummiringe",
-    "weichkäse": "camembert",
+    "weichkaese": "weichkäse",
     "wein rot": "rotwein",
     "wein weiß": "weißwein",
     "weizenmehl 405": "weizenmehl",

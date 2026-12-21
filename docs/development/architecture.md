@@ -61,9 +61,10 @@ DER PLAN besteht aus einem Python-Server ohne Fremdpakete, einer SQLite-Datei un
 2. **GET außerhalb von `/api/`:** `/` und `/<Code>` (Muster `[A-Za-z0-9_-]{20,}`) liefern `index.html`. Alles andere wird aus `static/` geladen, mit Prüfung gegen Pfadausbrüche. Sonst 404.
 3. **Alles unter `/api/`** (und alle anderen Methoden): Die erste passende Route aus der Liste `ROUTES` (Methode und Pfadmuster) gewinnt. Eine Route wird mit dem Dekorator `@route(Methode, Muster, auth=True, write=False, limit=MAX_BODY)` registriert. Ohne Treffer antwortet der Server `404 {"error": "Nicht gefunden"}`.
 4. Bei POST, PUT und PATCH wird zuerst der **Body** gelesen: Größer als das Limit der Route gibt 413, ungültiges JSON oder ein Body, der kein Objekt ist, gibt 400.
-5. Ab hier läuft die Anfrage **unter einer globalen Sperre** (`LOCK`) auf der einen SQLite-Verbindung. Bei `auth=True` wird der Code aus dem Header `Authorization: Bearer …` aufgelöst (`resolve`). Ungültig: 401. Bei `write=True` und Lese-Link: 403.
+5. Bei den beiden Routen zum Anlegen (`secret=True`) wird zuerst das Geheimwort geprüft, unter einer eigenen Sperre (`SECRET_LOCK`). Die Verzögerung bei falschem Wert hält so keine anderen Anfragen auf. Danach läuft die Anfrage **unter einer globalen Sperre** (`LOCK`) auf der einen SQLite-Verbindung. Bei `auth=True` wird der Code aus dem Header `Authorization: Bearer …` aufgelöst (`resolve`). Ungültig: 401. Bei `write=True` und Lese-Link: 403.
 6. Jeder authentifizierte Zugriff ruft `touch_event` auf und setzt damit den Tag des letzten Aufrufs (Grundlage der automatischen Löschung), auch `GET /api/revision`.
 7. Der Handler `fn(ctx, match)` bekommt `ctx` mit `conn`, `eid` (Veranstaltung), `role` und `body` und gibt ein Dict oder eine Liste zurück. Der Server macht daraus JSON mit Status 200.
+Langsame Arbeit (die Zugangsmail) hinterlegt der Handler in `ctx["after"]`; der Server führt sie nach Freigabe der Sperre aus. Code darin muss die Sperre für Datenbankzugriffe selbst nehmen.
 8. Nach jeder erfolgreichen **schreibenden** Route (`write=True`) wird der Zähler `REVISIONS[event_id]` erhöht. Er speist `GET /api/revision` für die Live-Aktualisierung im Frontend.
 9. Fehler laufen als `ApiError(status, message)`. Der Server rollt die Transaktion zurück und antwortet `{"error": "<Text>"}`. Alles Unerwartete wird als `Fehler bei <Methode> <Pfad>: …` geloggt, der Client sieht „Interner Fehler“ (500).
 
@@ -71,7 +72,7 @@ Antworten der API sind immer JSON mit `Cache-Control: no-store`. Statische Datei
 
 ## Parallelität
 
-Der Server arbeitet mit **einer** SQLite-Verbindung (`check_same_thread=False`) und einer **globalen Sperre**. Anfragen werden parallel angenommen, aber die Verarbeitung ist seriell. Das hält die Logik einfach und ist für Gruppen im Bereich bis einiger Dutzend Personen je Veranstaltung ausreichend. Folge: nur **eine** Instanz je Datenbank, keine horizontale Skalierung.
+Der Server arbeitet mit **einer** SQLite-Verbindung (`check_same_thread=False`) und einer **globalen Sperre**. Anfragen werden parallel angenommen, aber die Datenbankzugriffe laufen nacheinander. Der Mailversand und die Verzögerung beim Geheimwort liegen außerhalb der Sperre. Das hält die Logik einfach und ist für Gruppen im Bereich bis einiger Dutzend Personen je Veranstaltung ausreichend. Folge: nur **eine** Instanz je Datenbank, keine horizontale Skalierung.
 
 ## Sicherheitsmodell
 
@@ -87,7 +88,7 @@ Alles über Umgebungsvariablen, siehe [Installation und Konfiguration](../operat
 
 ## Hintergrundarbeit
 
-Beim Start und danach alle 6 Stunden (Hintergrund-Thread `purge_forever`) läuft `retention.purge_expired` (Löschung abgelaufener Veranstaltungen, vorher Export per Mail, wenn eine Adresse hinterlegt ist).
+Beim Start und danach alle 6 Stunden (Hintergrund-Thread `purge_forever`) läuft `retention.purge_expired` (Löschung abgelaufener Veranstaltungen, vorher Export per Mail, wenn eine Adresse hinterlegt ist). Die Sperre gilt nur für die Datenbankzugriffe, nicht für den Versand. Vor dem Löschen wird erneut geprüft, ob die Veranstaltung noch abgelaufen ist.
 
 ## Siehe auch
 

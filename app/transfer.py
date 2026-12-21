@@ -9,7 +9,7 @@ import json
 import re
 import sqlite3
 
-from app.costs import participants_json
+from app.costs import participants_json, valid_factor, FACTOR_ERROR, MAX_AMOUNT_CENTS
 from app.db import clean_meal_times, get_meal_times, meal_times_column
 from app.recipes import recipes_list
 
@@ -143,6 +143,13 @@ def _num(value, field, minimum, maximum):
     return n
 
 
+def _factor(value, name):
+    n = _num(value, "Faktor", 0, 9)
+    if not valid_factor(n):
+        raise TransferError(f"Faktor von „{name}“ {FACTOR_ERROR}")
+    return n
+
+
 def _date(value, field):
     s = str(value or "").strip()
     if not s:
@@ -175,8 +182,10 @@ def _entry(value, key):
 def _cents(value):
     try:
         cents = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise TransferError("Betrag fehlt oder ist ungültig")
+    if cents > MAX_AMOUNT_CENTS:
+        raise TransferError("Ein Betrag ist zu groß (höchstens 1.000.000 €)")
     if cents < 0:
         raise TransferError("Betrag darf nicht negativ sein")
     return cents
@@ -257,7 +266,7 @@ def _import(conn, data, target=None):
         if pname in pid:
             raise TransferError(f"Teilnehmer „{pname}“ kommt doppelt vor")
         pid[pname] = conn.execute("INSERT INTO participants (event_id, name, group_name, factor) VALUES (?, ?, ?, ?)",
-                                  (eid, pname, _opt(p.get("group"), 80), _num(p.get("factor", 1), "Faktor", 0, 100))).lastrowid
+                                  (eid, pname, _opt(p.get("group"), 80), _factor(p.get("factor", 1), pname))).lastrowid
 
     cid = {}
     for c in _items(data, "categories"):
@@ -392,7 +401,7 @@ def _import(conn, data, target=None):
             "INSERT INTO rides (event_id, driver_id, direction, origin, time, seats, amount_cents, split) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (eid, driver, r["direction"], _opt(r.get("origin"), 120), _opt(r.get("time"), 40),
-             int(_num(r.get("seats"), "Plätze", 0, 60)), int(_num(r.get("amount_cents", 0), "Betrag", 0, 10**9)),
+             int(_num(r.get("seats"), "Plätze", 0, 60)), int(_num(r.get("amount_cents", 0), "Betrag", 0, MAX_AMOUNT_CENTS)),
              r["split"])).lastrowid
         members(r, "ride_members", "ride_id", new)
 

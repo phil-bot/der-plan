@@ -8,6 +8,7 @@ fehl, wird nicht gelöscht, und der nächste Lauf versucht es erneut. Ohne Adres
 Die Löschung ist endgültig. Es gibt keine Warnmail und keinen Papierkorb.
 """
 import datetime
+from contextlib import nullcontext
 
 RETENTION_YEARS = 1
 
@@ -41,13 +42,16 @@ def expired(conn, today=None):
             if today >= delete_on(r["last_access"], r["created_at"])]
 
 
-def purge_expired(conn, today=None, notify=None):
+def purge_expired(conn, today=None, notify=None, lock=nullcontext()):
     """Löscht abgelaufene Veranstaltungen samt Daten und Zugangslinks. Gibt die Anzahl zurück.
 
     notify(zeile) sendet den Export an die hinterlegte Adresse und wirft bei einem Fehler eine Ausnahme.
-    Veranstaltungen mit Adresse werden nur gelöscht, wenn der Export gesendet werden konnte."""
+    Veranstaltungen mit Adresse werden nur gelöscht, wenn der Export gesendet werden konnte.
+    lock schützt die Datenbankzugriffe; notify läuft ohne ihn und muss selbst sperren."""
     deleted = 0
-    for ev in expired(conn, today):
+    with lock:
+        due = expired(conn, today)
+    for ev in due:
         if ev["contact_email"]:
             if notify is None:
                 continue
@@ -56,7 +60,11 @@ def purge_expired(conn, today=None, notify=None):
             except Exception as e:  # später erneut versuchen, nichts löschen
                 print(f"Export vor der Löschung von Veranstaltung {ev['id']} fehlgeschlagen: {e}. Neuer Versuch beim nächsten Lauf.", flush=True)
                 continue
-        conn.execute("DELETE FROM events WHERE id = ?", (ev["id"],))
-        conn.commit()
+        with lock:
+            # Während des Versands kann die Veranstaltung wieder aufgerufen worden sein
+            if not any(r["id"] == ev["id"] for r in expired(conn, today)):
+                continue
+            conn.execute("DELETE FROM events WHERE id = ?", (ev["id"],))
+            conn.commit()
         deleted += 1
     return deleted

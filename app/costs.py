@@ -7,6 +7,8 @@ Beträge werden in Cent (ganzzahlig) gerechnet. Jeder Teilnehmer zählt mit sein
 import json
 import math
 
+MAX_AMOUNT_CENTS = 100_000_000  # 1.000.000 € je Betrag
+
 
 def split_share(amount_cents, participants):
     """Gleichmäßige Aufteilung. Rest-Cent gehen an die ersten Teilnehmer, damit die Summe stimmt."""
@@ -85,6 +87,14 @@ def settle(bal):
         if creditors[j][1] == 0:
             j += 1
     return transfers
+
+
+FACTOR_ERROR = "muss zwischen 0 und 9 in Schritten von 0,25 liegen"
+
+
+def valid_factor(factor):
+    """Teilnehmer-Faktor: 0 bis 9 in 0,25er-Schritten (inf und NaN fallen durch)."""
+    return 0 <= factor <= 9 and (factor * 4).is_integer()
 
 
 def participants_json(value):

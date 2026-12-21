@@ -12,7 +12,8 @@ Die JSON-Schnittstelle liegt unter `/api/…`. Sie wird nur vom eigenen Frontend
 - **Fehler:** `{"error": "<deutscher Text>"}` mit dem Status 400 (Eingabe), 401, 403, 404, 413 (zu groß), 429 (Limit), 502 (Mailversand), 503 (nicht konfiguriert) oder 500. Der Text ist für Nutzer gedacht und wird im Frontend angezeigt.
 - **IDs** stehen im Pfad (`/api/meals/12`). Eine ID aus einer fremden Veranstaltung wird abgelehnt (400, „… gehört nicht zu dieser Veranstaltung“).
 - **Größe:** 1 MB, bei den Importen 6 MB.
-- **Beträge:** in Anfragen als `amount` in Euro (Zahl oder Text mit Komma), in Antworten als `*_cents` (Ganzzahl).
+- **Faktor:** 0 bis 9 in Schritten von 0,25, sonst 400. Ein bereits gespeicherter abweichender Wert darf beim `PATCH` unverändert bleiben.
+- **Beträge:** in Anfragen als `amount` in Euro (Zahl oder Text mit Komma, höchstens 1.000.000, bei Fahrten 100.000), in Antworten als `*_cents` (Ganzzahl).
 - **Tage:** `JJJJ-MM-TT`, Uhrzeiten `HH:MM`.
 
 Jeder authentifizierte Aufruf setzt den Tag des letzten Aufrufs der Veranstaltung (siehe [Architektur](architecture.md#anfrageablauf)).

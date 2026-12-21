@@ -21,7 +21,8 @@ from urllib.parse import urlparse, unquote
 from app import mail, retention, transfer
 from app import supermarkt
 from app.recipes import meal_persons, recipes_list, scaled, amount_text, shopping_ingredients
-from app.costs import balances, expense_shares, settle, participants_json, places, ride_shares
+from app.costs import (balances, expense_shares, settle, participants_json, places, ride_shares,
+                       valid_factor, FACTOR_ERROR, MAX_AMOUNT_CENTS)
 from app.db import (connect, resolve, new_token, create_event, copy_structure, touch_event, read_link_token,
                     revoke_read_tokens, get_meal_times, clean_meal_times, meal_times_column, DEFAULT_MEAL_TIMES)
 
@@ -30,6 +31,7 @@ BOOT = str(int(time.time()))  # nach Neustart laden alle Clients einmal neu
 REVISIONS = {}  # event_id -> Anzahl Änderungen seit dem Start
 ROUTES = []  # (method, regex, handler, auth, write, body_limit)
 LOCK = threading.Lock()  # eine SQLite-Verbindung für alle Anfragen
+SECRET_LOCK = threading.Lock()  # Geheimwort-Prüfungen nacheinander, ohne andere Anfragen aufzuhalten
 MEAL_SLOTS = ("morgens", "mittags", "abends", "kuchen")
 PRESENCE_MODES = ("none", "presence_days")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -47,9 +49,9 @@ class ApiError(Exception):
         self.message = message
 
 
-def route(method, pattern, auth=True, write=False, limit=MAX_BODY):
+def route(method, pattern, auth=True, write=False, limit=MAX_BODY, secret=False):
     def deco(fn):
-        ROUTES.append((method, re.compile("^" + pattern + "$"), fn, auth, write, limit))
+        ROUTES.append((method, re.compile("^" + pattern + "$"), fn, auth, write, limit, secret))
         return fn
     return deco
 
@@ -91,8 +93,10 @@ def euro_to_cents(value):
     s = s.replace(",", ".")
     try:
         cents = round(float(s) * 100)
-    except ValueError:
+    except (ValueError, OverflowError):
         raise ApiError(400, "Ungültiger Betrag")
+    if cents > MAX_AMOUNT_CENTS:
+        raise ApiError(400, "Der Betrag ist zu groß (höchstens 1.000.000 €)")
     if cents < 0:
         raise ApiError(400, "Betrag darf nicht negativ sein")
     return cents
@@ -153,6 +157,13 @@ def number(value, field, minimum, maximum):
     return n
 
 
+def factor_value(value):
+    n = number(value, "Faktor/Personen", 0, 9)
+    if not valid_factor(n):
+        raise ApiError(400, f"Faktor/Personen {FACTOR_ERROR}")
+    return n
+
+
 def participant_or_none(conn, eid, value):
     return own_id(conn, "participants", eid, value, "Teilnehmer", required=False)
 
@@ -174,14 +185,19 @@ def mail_body(name, write_link, read_link):
             "Wer den Schreib-Link hat, kann die Veranstaltung ändern oder löschen.\n\nDER PLAN")
 
 
-def authorize_create(conn, d):
-    """Geheimwort, Mailversand, E-Mail-Adresse und Tageslimit prüfen. Gibt die Adresse zurück."""
+def check_secret(d):
+    """Geheimwort prüfen. Läuft VOR der globalen Sperre, damit die Bremse niemanden sonst aufhält."""
     expected = os.environ.get("CREATE_SECRET", "")
     if not expected:
         raise ApiError(403, "Anlegen ist deaktiviert (CREATE_SECRET nicht gesetzt).")
-    if not hmac.compare_digest(str(d.get("secret", "")), expected):
-        time.sleep(1)  # bremst das Raten des Geheimworts
-        raise ApiError(403, "Geheimwort falsch.")
+    with SECRET_LOCK:
+        if not hmac.compare_digest(str(d.get("secret", "")).encode(), expected.encode()):
+            time.sleep(1)  # bremst das Raten des Geheimworts
+            raise ApiError(403, "Geheimwort falsch.")
+
+
+def authorize_create(conn, d):
+    """Mailversand, E-Mail-Adresse und Tageslimit prüfen. Gibt die Adresse zurück."""
     if not mail.configured():
         raise ApiError(503, "E-Mail-Versand ist nicht konfiguriert. Veranstaltungen können nicht angelegt werden.")
     limit = int(os.environ.get("MAX_EVENTS_PER_DAY", "10"))
@@ -199,21 +215,28 @@ def wants_keep(d):
     return str(d.get("keep_email", "")).strip().lower() in ("1", "true", "on", "yes")
 
 
-def finish_create(conn, eid, email, keep=False):
-    """Erzeugt die Links und sendet sie per Mail. Schlägt der Versand fehl, wird die Veranstaltung wieder gelöscht.
-    Die Adresse wird nur gespeichert, wenn keep gesetzt ist."""
+def finish_create(ctx, eid, email, keep=False):
+    """Erzeugt die Links. Der Versand wird in ctx["after"] hinterlegt und läuft nach Freigabe der Sperre.
+    Schlägt er fehl, wird die Veranstaltung wieder gelöscht. Die Adresse wird nur gespeichert, wenn keep gesetzt ist."""
+    conn = ctx["conn"]
     name = conn.execute("SELECT name FROM events WHERE id = ?", (eid,)).fetchone()["name"]
     if keep:
         conn.execute("UPDATE events SET contact_email = ? WHERE id = ?", (email, eid))
         conn.commit()
     wt, rt = new_token(conn, eid, "write"), new_token(conn, eid, "read")
     base = public_url()
-    try:
-        mail.send(email, f"DER PLAN: Zugang zu „{name}“", mail_body(name, f"{base}/{wt}", f"{base}/{rt}"))
-    except mail.MailError:
-        conn.execute("DELETE FROM events WHERE id = ?", (eid,))
-        conn.commit()
-        raise ApiError(502, "Die E-Mail konnte nicht gesendet werden. Bitte später erneut versuchen.")
+
+    def send():
+        try:
+            mail.send(email, f"DER PLAN: Zugang zu „{name}“", mail_body(name, f"{base}/{wt}", f"{base}/{rt}"))
+        except Exception as e:
+            with LOCK:
+                conn.execute("DELETE FROM events WHERE id = ?", (eid,))
+                conn.commit()
+            sys.stderr.write(f"Zugangsmail fehlgeschlagen: {e!r}\n")
+            raise ApiError(502, "Die E-Mail konnte nicht gesendet werden. Bitte später erneut versuchen.")
+
+    ctx["after"] = send
     return {"ok": True, "message": "Der Zugang wurde per E-Mail gesendet."}
 
 
@@ -224,7 +247,7 @@ def version_info(ctx, _):
     return {"app_version": app_version()}
 
 
-@route("POST", r"/api/events", auth=False)
+@route("POST", r"/api/events", auth=False, secret=True)
 def create_event_route(ctx, _):
     d, conn = ctx["body"], ctx["conn"]
     email = authorize_create(conn, d)
@@ -243,10 +266,10 @@ def create_event_route(ctx, _):
     eid = create_event(conn, name, df, dt)
     if src:
         copy_structure(conn, src["event_id"], eid)
-    return finish_create(conn, eid, email, wants_keep(d))
+    return finish_create(ctx, eid, email, wants_keep(d))
 
 
-@route("POST", r"/api/import", auth=False, limit=MAX_IMPORT_BODY)
+@route("POST", r"/api/import", auth=False, limit=MAX_IMPORT_BODY, secret=True)
 def import_route(ctx, _):
     d, conn = ctx["body"], ctx["conn"]
     email = authorize_create(conn, d)
@@ -254,7 +277,7 @@ def import_route(ctx, _):
         eid = transfer.import_event(conn, d.get("data"))
     except transfer.TransferError as e:
         raise ApiError(400, str(e))
-    return finish_create(conn, eid, email, wants_keep(d))
+    return finish_create(ctx, eid, email, wants_keep(d))
 
 
 @route("GET", r"/api/event")
@@ -367,7 +390,7 @@ def add_participant(ctx, _):
     try:
         conn.execute("INSERT INTO participants (event_id, name, group_name, factor) VALUES (?, ?, ?, ?)",
                      (ctx["eid"], text(d.get("name"), 80, "Name"), str(d.get("group_name", "")).strip()[:80],
-                      number(1 if d.get("factor") in (None, "") else d["factor"], "Faktor/Personen", 0, 9)))
+                      factor_value(1 if d.get("factor") in (None, "") else d["factor"])))
     except sqlite3.IntegrityError:
         raise ApiError(400, "Diesen Teilnehmer gibt es schon.")
     conn.commit()
@@ -379,7 +402,11 @@ def update_participant(ctx, match):
     d, conn, eid = ctx["body"], ctx["conn"], ctx["eid"]
     pid = own_id(conn, "participants", eid, match.group(1), "Teilnehmer")
     if d.get("factor") not in (None, ""):
-        factor = number(d["factor"], "Faktor/Personen", 0, 9)
+        # Ein unveränderter Altwert bleibt erlaubt, damit sich Name und Gruppe weiter ändern lassen
+        old = conn.execute("SELECT factor FROM participants WHERE id = ?", (pid,)).fetchone()["factor"]
+        factor = number(d["factor"], "Faktor/Personen", 0, 1000)
+        if factor != old:
+            factor = factor_value(factor)
         conn.execute("UPDATE participants SET factor = ? WHERE id = ? AND event_id = ?", (factor, pid, eid))
     try:
         conn.execute("UPDATE participants SET name = ?, group_name = ? WHERE id = ? AND event_id = ?",
@@ -1125,7 +1152,7 @@ class Handler(BaseHTTPRequestHandler):
         if method == "GET" and not url.path.startswith("/api/"):
             page = url.path in ("/", "") or re.fullmatch(r"/[A-Za-z0-9_-]{20,}", url.path)
             return self.send_static("index.html" if page else url.path.lstrip("/"))
-        for m, pattern, fn, auth, write, limit in ROUTES:
+        for m, pattern, fn, auth, write, limit, secret in ROUTES:
             match = pattern.match(url.path)
             if not match or m != method:
                 continue
@@ -1133,25 +1160,31 @@ class Handler(BaseHTTPRequestHandler):
                 ctx = {"conn": self.conn, "eid": None, "role": None, "body": {}}
                 if method in ("POST", "PUT", "PATCH"):
                     ctx["body"] = self.read_body(limit)
+                if secret:
+                    check_secret(ctx["body"])
                 with LOCK:
-                    if auth:
-                        header = self.headers.get("Authorization", "")
-                        info = resolve(self.conn, header[7:] if header.startswith("Bearer ") else "")
-                        if not info:
-                            raise ApiError(401, "Zugang ungültig. Bitte den Link aus deiner E-Mail verwenden.")
-                        if write and info["role"] != "write":
-                            raise ApiError(403, "Diese Veranstaltung ist nur zum Lesen freigegeben.")
-                        ctx.update(eid=info["event_id"], role=info["role"])
-                        touch_event(self.conn, info["event_id"])
-                    result = fn(ctx, match)
-                    if write and "eid" in ctx:
-                        REVISIONS[ctx["eid"]] = REVISIONS.get(ctx["eid"], 0) + 1
+                    try:
+                        if auth:
+                            header = self.headers.get("Authorization", "")
+                            info = resolve(self.conn, header[7:] if header.startswith("Bearer ") else "")
+                            if not info:
+                                raise ApiError(401, "Zugang ungültig. Bitte den Link aus deiner E-Mail verwenden.")
+                            if write and info["role"] != "write":
+                                raise ApiError(403, "Diese Veranstaltung ist nur zum Lesen freigegeben.")
+                            ctx.update(eid=info["event_id"], role=info["role"])
+                            touch_event(self.conn, info["event_id"])
+                        result = fn(ctx, match)
+                        if write and "eid" in ctx:
+                            REVISIONS[ctx["eid"]] = REVISIONS.get(ctx["eid"], 0) + 1
+                    except Exception:
+                        self.conn.rollback()  # noch unter der Sperre, sonst träfe es fremde Änderungen
+                        raise
+                if "after" in ctx:
+                    ctx["after"]()  # langsame Arbeit (Mailversand) ohne Sperre
                 return self.send_json(200, result)
             except ApiError as e:
-                self.conn.rollback()  # keine offene Schreibtransaktion zurücklassen
                 return self.send_json(e.status, {"error": e.message})
             except Exception as e:  # unerwartet: Details nur ins Log
-                self.conn.rollback()
                 sys.stderr.write(f"Fehler bei {method} {url.path}: {e!r}\n")
                 return self.send_json(500, {"error": "Interner Fehler"})
         self.send_json(404, {"error": "Nicht gefunden"})
@@ -1177,7 +1210,8 @@ PURGE_EVERY = 6 * 3600  # Sekunden
 
 def export_mail_before_delete(conn, ev):
     """Sendet den JSON-Export an die hinterlegte Adresse. Wirft MailError, wenn der Versand fehlschlägt."""
-    data = transfer.export_event(conn, ev["id"])
+    with LOCK:
+        data = transfer.export_event(conn, ev["id"])
     payload = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
     slug = re.sub(r"[^A-Za-z0-9]+", "-", ev["name"]).strip("-") or "veranstaltung"
     filename = f"der-plan-{slug}-{datetime.date.today().isoformat()}.json"
@@ -1191,9 +1225,9 @@ def export_mail_before_delete(conn, ev):
 
 
 def purge_once(conn):
-    """Löscht Veranstaltungen, die ein Jahr lang nicht aufgerufen wurden. Läuft unter demselben Lock wie die Anfragen."""
-    with LOCK:
-        n = retention.purge_expired(conn, notify=lambda ev: export_mail_before_delete(conn, ev))
+    """Löscht Veranstaltungen, die ein Jahr lang nicht aufgerufen wurden. Die Sperre gilt nur für die
+    Datenbankzugriffe, nicht für den Mailversand."""
+    n = retention.purge_expired(conn, notify=lambda ev: export_mail_before_delete(conn, ev), lock=LOCK)
     if n:
         print(f"{n} abgelaufene Veranstaltung(en) automatisch gelöscht.", flush=True)
 

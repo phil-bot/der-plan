@@ -3,6 +3,7 @@
 Es werden keine Beispieldaten angelegt; jeder Test erzeugt seine Daten selbst.
 Ausführen: python3 tests/test_api.py
 """
+import time
 import json
 import os
 import re
@@ -705,6 +706,45 @@ def test_shopping_groups_converts_and_sorts():
     done = ok("PUT", "/shopping/ingredient", w, {"key": by_name["Knoblauch"]["key"], "checked": True})
     group = [x["name"] for x in done if x["category"]["id"] == "obst_gemuese"]
     assert group == ["Apfel", "Zwiebel", "Knoblauch"]  # Erledigtes steht in der Gruppe unten
+
+
+def test_limits_for_factor_and_amount():
+    data = ok("GET", "/export", W)
+    for factor in (50, 0.3, "nan"):
+        status, _ = call("POST", "/participants", W, {"name": f"Grenze {factor}", "factor": factor})
+        assert status == 400, factor
+        data["participants"][0]["factor"] = factor
+        assert call("POST", "/event/import", W, {"data": data})[0] == 400, factor
+    cat = ok("POST", "/costs/categories", W, {"name": "Grenzbetrag"})["categories"]
+    cid = next(c["id"] for c in cat if c["name"] == "Grenzbetrag")
+    pid = ok("GET", "/participants", W)[0]["id"]
+    for amount in ("inf", "1e30", "nan", "1000001"):
+        body = {"category_id": cid, "payer_id": pid, "description": "x", "amount": amount}
+        assert call("POST", "/costs/expenses", W, body)[0] == 400, amount
+
+
+def test_slow_secret_and_mail_do_not_block_others():
+    def quick_while(body):
+        t = threading.Thread(target=call, args=("POST", "/events", None, body))
+        t.start()
+        time.sleep(0.2)
+        start = time.time()
+        ok("GET", "/event", W)
+        duration = time.time() - start
+        t.join()
+        assert duration < 0.5, duration
+
+    quick_while({"secret": "falsch"})
+    original = mail.send
+    try:
+        def slow(*a, **k):
+            time.sleep(1.5)
+            raise mail.MailError("Zeitüberschreitung")
+        mail.send = slow
+        quick_while({"secret": "geheim", "name": "Langsame Mail", "email": "a@example.org"})
+    finally:
+        mail.send = original
+    assert not conn.execute("SELECT 1 FROM events WHERE name = 'Langsame Mail'").fetchone()
 
 
 if __name__ == "__main__":

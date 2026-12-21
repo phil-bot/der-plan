@@ -16,6 +16,8 @@ Die SQLite-Backup-Funktion erzeugt eine konsistente Kopie, auch wenn gerade jema
 
 Ergebnis: eine Datei `der-plan-JJJJ-MM-TT.db` im aktuellen Ordner.
 
+Das Backup enthält die Datenbank, **nicht** den Produktkatalog (`supermarkt.json`). Er liegt im Image oder in einem Bind-Mount, siehe [Produktkatalog erweitern](maintenance-and-cli.md#produktkatalog-erweitern).
+
 Nicht einfach die Datei `app.db` im Volume kopieren, solange der Container läuft: Eine Kopie mitten in einer Schreiboperation kann unbrauchbar sein.
 
 ### Variante B: Container anhalten und Volume sichern
@@ -67,15 +69,16 @@ Unabhängig vom Backup der ganzen Datenbank kann jeder mit dem Bearbeiten- oder 
 3. Danach die Version prüfen: Sie steht in der Fußzeile des Seitenmenüs und unter `/api/version`.
 4. Bei festen Versionen im Image-Tag zuerst den Tag in der `docker-compose.yml` ändern (siehe [Image-Tags](installation-and-configuration.md#image-tags)).
 
-Browser laden nach einem Update die neue Oberfläche beim nächsten Aufruf. Bleibt eine alte Oberfläche hängen, hilft Neuladen oder das Schließen und Öffnen der installierten App.
+Browser laden nach einem Update die neue Oberfläche beim nächsten Aufruf, weil die App online immer vom Server lädt. Bleibt eine alte Oberfläche hängen, hilft Neuladen oder das Schließen und Öffnen der installierten App.
 
 ### Was beim Start mit der Datenbank passiert
 
 Beim Start prüft der Server die Datenbank und baut sie bei Bedarf um:
 
 - Fehlende **Tabellen** werden angelegt.
-- Fehlende **Spalten** werden ergänzt. Das betrifft derzeit `events.meal_times`, `participants.factor`, `presence.time_from`, `presence.time_to` und `meals.recipe_id`. Bestehende Veranstaltungen behalten Standardwerte (zum Beispiel die Standardzeiten der Mahlzeiten und Faktor 1).
+- Fehlende **Spalten** werden ergänzt. Das betrifft derzeit `events.meal_times`, `participants.factor`, `presence.time_from`, `presence.time_to`, `meals.recipe_id`, `recipe_items.note`, `shopping_items.amount` und `shopping_items.unit`. Bestehende Veranstaltungen behalten Standardwerte (zum Beispiel die Standardzeiten der Mahlzeiten und Faktor 1).
 - **Links an Gerichten** (ein früheres Feld) werden an die Notizen des Gerichts angehängt.
+- **Notizen eigener Einkaufsartikel** wie „500 g“ oder „6“ werden **einmalig**, genau dann, wenn die Spalte `shopping_items.amount` neu angelegt wird, in Menge und Einheit übernommen, sofern der Artikel im [Katalog](maintenance-and-cli.md#produktkatalog-erweitern) steht und die Einheit zum Produkt passt. Alles andere (zum Beispiel „2 Kisten“) bleibt als Notiz stehen. Ist der Katalog dabei nicht lesbar, bleiben alle Notizen unverändert.
 
 Es werden **keine Daten gelöscht**. Dieser Umbau betrifft ausschließlich die in der aktuellen Version vorhandenen Spalten. Datenbanken aus sehr alten Versionen, denen weitere Spalten fehlen, werden nicht mehr automatisch umgebaut. In dem Fall vor dem Update die Veranstaltungen [exportieren](../guide/export-import-deletion.md#export) und in einer frischen Installation importieren.
 

@@ -8,7 +8,7 @@ Das Frontend ist eine einzelne Seite mit Vanilla-JavaScript, ohne Framework, ohn
 
 1. `js/ui/farben.js` im `<head>` (setzt Farbschema und Darstellung vor dem ersten Zeichnen)
 2. `js/core/config.js`, `dom.js`, `datum.js`, `refresh.js`
-3. `js/ui/formulare.js`, `karte.js`, `personen.js`, `teilen.js`, `faktor.js`, `installieren.js`, `verlauf.js`
+3. `js/ui/formulare.js`, `karte.js`, `personen.js`, `teilen.js`, `faktor.js`, `installieren.js`, `verlauf.js`, `katalog.js`, `produktzeile.js`
 4. `js/views/kosten.js`, `einkauf.js`, `essen.js`, `listen.js`, `anwesenheit.js`, `planung.js`, `einstellungen.js`
 5. `js/app.js` (ruft am Ende `start()` auf)
 
@@ -69,8 +69,21 @@ Eine Renderfunktion bekommt das Element `#view`, lädt ihre Daten über `api()` 
 | `field`, `choice`, `places` | `ui/formulare.js` | Formularfelder; `places(p)` rechnet den Faktor auf Plätze (aufrunden). |
 | Faktor-Dialog, Personen-Auswahl, Teilen-Dialog, Menü | `ui/faktor.js`, `personen.js`, `teilen.js`, `verlauf.js` | Wiederverwendbare Dialoge. |
 | `installieren.js`, `farben.js` | `ui/` | Installationsknopf (PWA), Farbschema und Darstellung. |
+| `loadCatalog`, `catalogProduct`, `checkCatalogInput` | `ui/katalog.js` | Lädt den Produktkatalog einmal (`GET /api/supermarkt`), legt die Vorschlagsliste `<datalist id="products">` in die Seite und findet Produkte zu einem getippten Namen. |
+| `productRow`, `rowData`, `unitOptionsHtml` | `ui/produktzeile.js` | Eingabezeile Produkt, Menge, Einheit, Notiz. Rezept-Editor und Einkaufsliste nutzen dieselbe Zeile. |
 
 Neue gemeinsame Bausteine gehören nach `js/ui/`, nicht in eine Ansicht. Doppelte Logik zwischen Ansichten (zum Beispiel Zimmer und Fahrten) wird vereinheitlicht, nicht kopiert.
+
+### Produktkatalog im Frontend
+
+- Tabs, die Produktzeilen zeigen (`einkauf`, `essen`), rufen `loadCatalog()` beim Rendern auf, parallel zu ihren Daten. Danach ist `CATALOG` gesetzt.
+- Felder mit Produktnamen tragen `data-catalog` und `list="products"`. Beim Tippen setzt `checkCatalogInput` eine Browser-Fehlermeldung („Nicht im Katalog …“), wenn der Name nicht passt. Ausgenommen ist der unveränderte Ursprungswert (Altdaten bleiben speicherbar).
+- Wird ein Produkt gewählt, zeigt die Einheitenauswahl nur noch dessen `units`. Eine gespeicherte Einheit bleibt wählbar, auch wenn der Katalog sie nicht (mehr) kennt.
+- **Endgültig entscheidet der Server** (`catalog_item`). Das Frontend ist nur Komfort.
+- Die **Namenssuche** in `catalogProduct` muss dieselbe Reihenfolge wie `supermarkt.find` im Backend haben (gleicher Name, ohne Plural-Endung, Katalogname ohne Endung, jeweils erst genau, dann mit vereinfachten Umlauten).
+- Abhängigkeit: `produktzeile.js` nutzt `fmtNum`, das in `views/einkauf.js` steht. Das funktioniert, weil es erst zur Laufzeit aufgerufen wird.
+- `productRow(v, extra, required, compact)` hat zwei Darstellungen. Normal hat jedes Feld eine Beschriftung (Einkaufsliste). Mit `compact` (Rezept-Editor) steht jede Zutat in einer Zeile (`.row.pz-compact`, Raster in `css/controls.css`), die Spaltenköpfe stehen einmal über der Liste (`.pz-head`). Die Notiz klappt per Knopf (`data-note-toggle`) auf und bleibt offen, solange eine Notiz drinsteht. Der Knopf ist dann hervorgehoben (`.has-note`). Das Feld `note` wird auch eingeklappt von `rowData` gelesen.
+- Die Einkaufsliste kommt bereits nach Kategorien sortiert vom Server. `shopGroups` in `views/einkauf.js` fasst aufeinanderfolgende Zeilen mit gleicher Kategorie unter einer Überschrift zusammen (`.shop-group` in `components.css`).
 
 ## Nur-Lesen-Rolle
 

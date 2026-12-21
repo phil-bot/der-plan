@@ -40,6 +40,7 @@ function animateDialog(dlg) {
 // Icons (Pfade im 24er-Raster). Jeder Icon-Button bekommt aria-label und title.
 const ICONS = {
   chevron: "M7 10l5 5 5-5z",
+  note: "M3 18h12v-2H3v2zM3 6v2h18V6H3zm0 7h18v-2H3v2z",
   install: "M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z",
   bed: "M7 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9a4 4 0 0 0-4-4z",
   car: "M19 6c-.2-.6-.8-1-1.4-1H6.4c-.7 0-1.2.4-1.4 1l-2 6v8h3v-2h12v2h3v-8l-2-6zM6.5 15a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm11 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM5 10l1.5-3.5h11L19 10H5z",

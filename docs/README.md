@@ -11,7 +11,7 @@ Wie man DER PLAN benutzt. Eine Datei je Thema, in der Reihenfolge, in der man si
 | [access-and-sharing.md](guide/access-and-sharing.md) | Magic-Link, Bearbeiten- und Lese-Link, Veranstaltung anlegen, Vorlage übernehmen, Teilen |
 | [participants-and-attendance.md](guide/participants-and-attendance.md) | Teilnehmer, Faktor, Gruppen, Anwesenheit, Ankunft und Abreise |
 | [costs.md](guide/costs.md) | Kategorien, Ausgaben, Ausgleich, Fahrtkosten |
-| [meals-and-shopping.md](guide/meals-and-shopping.md) | Essensplan, Rezepte, Mengen, Mitessende, Einkaufsliste |
+| [meals-and-shopping.md](guide/meals-and-shopping.md) | Essensplan, Rezepte, Produktkatalog, Mengen, Mitessende, Einkaufsliste |
 | [lists.md](guide/lists.md) | Packlisten und Wünsche |
 | [rooms.md](guide/rooms.md) | Zimmeraufteilung |
 | [rides.md](guide/rides.md) | Fahrgemeinschaften |
@@ -27,7 +27,7 @@ Wie man DER PLAN betreibt.
 | [installation-and-configuration.md](operations/installation-and-configuration.md) | Installation, alle Umgebungsvariablen, E-Mail-Versand, Rechte, Image-Tags |
 | [reverse-proxy.md](operations/reverse-proxy.md) | HTTPS, Anforderungen an den Proxy, Beispiel mit Traefik |
 | [backup-and-update.md](operations/backup-and-update.md) | Sichern, Wiederherstellen, Update, Verhalten der Datenbank beim Start |
-| [maintenance-and-cli.md](operations/maintenance-and-cli.md) | Kommandozeile, Logs, automatische Löschung, Fehlersuche, bekannte Grenzen |
+| [maintenance-and-cli.md](operations/maintenance-and-cli.md) | Kommandozeile, Logs, automatische Löschung, Produktkatalog erweitern, Fehlersuche, bekannte Grenzen |
 
 ## Für Entwickler: `development/`
 

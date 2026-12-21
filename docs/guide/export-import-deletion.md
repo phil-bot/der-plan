@@ -27,6 +27,7 @@ Auf der Startseite, **Aus Exportdatei importieren**: Geheimwort und E-Mail-Adres
 
 - Ein Import ist **alles oder nichts**: Bei einem Fehler (zum Beispiel ein Datum außerhalb des Zeitraums oder doppelte Namen) wird nichts geändert, und die Meldung nennt die Stelle.
 - Dateien bis 5 MB werden angenommen.
+- Zutaten und Artikel werden beim Import **nicht** gegen den [Produktkatalog](meals-and-shopping.md#katalog) geprüft. Einträge, die dort nicht stehen, bleiben erhalten und erscheinen in der Einkaufsliste unter „Nicht im Katalog“.
 - Ältere Exportdateien lassen sich weiter importieren, zum Beispiel solche ohne Zeiten der Mahlzeiten. Sie bekommen dann die Standardzeiten.
 - Dateien einer **neueren** Programmversion werden abgelehnt („Die Datei stammt von einer neueren Version von DER PLAN“). Dann zuerst DER PLAN aktualisieren.
 

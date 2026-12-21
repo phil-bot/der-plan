@@ -86,17 +86,35 @@ Alle Routen unter `/api/costs…` antworten mit dem **Gesamtstand**:
 | `POST /api/meals` | write | Gericht anlegen: `day`, `slot`, `description`, `details`, `cook_id` oder `cook_group`, `recipe_id`. |
 | `PATCH /api/meals/{id}` | write | Beliebige dieser Felder ändern. |
 | `DELETE /api/meals/{id}` | write | Gericht löschen (zugehörige Artikel entfallen). |
-| `POST /api/meals/{id}/items` | write | Artikel an einem Gericht anlegen (`name`, `note`). **Wird von der Oberfläche nicht mehr verwendet**, bleibt aber erhalten und ist Teil von Export und Import (`meals[].items`). |
+| `POST /api/meals/{id}/items` | write | Artikel an einem Gericht anlegen (`name`, `amount`, `unit`, `note`, mit [Katalogprüfung](#katalogprüfung)). **Wird von der Oberfläche nicht mehr verwendet**, bleibt aber erhalten und ist Teil von Export und Import (`meals[].items`). |
 | `GET /api/recipes` | beide | Rezepte mit Zutaten. |
-| `POST /api/recipes`, `PUT /api/recipes/{id}` | write | Rezept speichern: `name`, `persons`, `link`, `details`, `items` (`[{amount, unit, name}]`, höchstens 100). |
+| `POST /api/recipes`, `PUT /api/recipes/{id}` | write | Rezept speichern: `name`, `persons`, `link`, `details`, `items` (`[{amount, unit, name, note}]`, höchstens 100, jede Zutat mit [Katalogprüfung](#katalogprüfung)). Die Notiz hat bis zu 150 Zeichen. |
 | `DELETE /api/recipes/{id}` | write | Rezept löschen (Gerichte bleiben). |
-| `GET /api/shopping` | beide | Einkaufsliste: freie Artikel und die zusammengefassten Zutaten aus Rezepten. |
-| `POST /api/shopping` | write | Artikel anlegen: `name`, `note`. |
-| `PATCH /api/shopping/{id}` | write | `name`, `note`, `checked` ändern. |
+| `GET /api/shopping` | beide | Einkaufsliste: freie Artikel (und Artikel an Gerichten) sowie die zusammengefassten Zutaten aus Rezepten, **nach Katalog-Kategorie sortiert** (dann erledigte nach unten, dann Name). Jede Zeile hat `name`, `amount`, `unit`, `quantity` (Anzeigetext), `note`, `checked` und `category` (`{id, name, sort}`, ohne Treffer `{"id": "unbekannt", "name": "Nicht im Katalog", "sort": 1000}`). Artikel haben `id` und `meal_id`, Rezept-Zutaten `key`, `from` (Rezepte) und `open` (Menge unvollständig). |
+| `POST /api/shopping` | write | Artikel anlegen: `name`, `amount`, `unit`, `note` (mit [Katalogprüfung](#katalogprüfung)). |
+| `PATCH /api/shopping/{id}` | write | `name`, `amount`, `unit`, `note`, `checked` ändern. Die Katalogprüfung läuft nur, wenn `name`, `amount` oder `unit` im Body stehen. Reines Abhaken prüft nichts. |
 | `DELETE /api/shopping/{id}` | write | Artikel löschen. |
 | `PUT /api/shopping/ingredient` | write | Haken an einer Rezept-Zutat: `key` (Schlüssel aus der Liste), `checked`. |
 
 Alle schreibenden Routen antworten mit der vollständigen Liste ihrer Ressource (Gerichte, Rezepte, Einkaufsliste).
+
+### Produktkatalog
+
+| Methode und Pfad | Rolle | Zweck |
+|---|---|---|
+| `GET /api/supermarkt` | beide | Katalog für die Vorschläge im Frontend: `products` (`[{name, unit, category, units}]`, `units` sind die erlaubten Einheiten in Anzeige-Schreibweise, die erste ist die Vorgabe), `categories` (`[{id, name, sort}]`, sortiert) und `units` (alle wählbaren Einheiten). |
+
+### Katalogprüfung
+
+Rezept-Zutaten, eigene Artikel und Artikel an Gerichten laufen durch `catalog_item` in `app/main.py`:
+
+- Der **Name** muss im Katalog stehen. Mehrzahl, Einzahl und Umlaute werden erkannt („Zwiebeln“, „Äpfel“). Gespeichert wird die Schreibweise des Katalogs.
+- Die **Menge** ist leer oder eine Zahl von 0 bis 1 000 000 (Komma oder Punkt). Ohne Menge entfällt die Einheit.
+- Mit Menge muss die **Einheit** zu den erlaubten Einheiten des Produkts gehören. Die Schreibweise wird angeglichen („stück“ zu „Stück“, „pck.“ zu „Pck.“). Eine leere Einheit zählt als „Stück“, wenn das erlaubt ist.
+- **Bestandsschutz:** Ein bereits gespeichertes (Name, Einheit)-Paar bleibt unverändert zulässig (bei Rezepten die Paare der bisherigen Zutaten, bei `PATCH /api/shopping/{id}` das Paar des Artikels).
+- Verstöße geben 400 mit Texten wie „„X“ steht nicht im Katalog. Bitte einen Vorschlag aus der Liste wählen.“, „Bitte für „X“ eine Einheit wählen: …“, „„X“ gibt es nicht in der Einheit „u“. Möglich: …“ oder „Die Einheit „u“ ist unbekannt. …“.
+
+Der Import (`/api/import`, `/api/event/import`) prüft den Katalog nicht.
 
 ## Listen
 

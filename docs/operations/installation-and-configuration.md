@@ -80,6 +80,10 @@ Das **Anlegen** neuer Veranstaltungen (und der Import als neue Veranstaltung) br
 - Nutzt man stattdessen einen **Ordner auf dem Host** (Bind-Mount), muss dieser dem Benutzer mit UID 1000 gehören: `chown 1000:1000 <Ordner>`.
 - Es darf nur **eine** Instanz auf dieselbe Datenbank zugreifen. Der Server arbeitet mit einer einzigen SQLite-Verbindung und einer globalen Sperre. Mehrere Container auf derselben Datei sind nicht vorgesehen.
 
+## Produktkatalog
+
+Zutaten in Rezepten und Artikel der Einkaufsliste müssen im Produktkatalog stehen (`app/supermarkt.json`). Der Katalog ist Teil des Images und braucht keine Konfiguration. Wer ihn erweitern will, ersetzt die Datei per Bind-Mount, der Server liest sie bei jeder Änderung neu ein. Anleitung: [Produktkatalog erweitern](maintenance-and-cli.md#produktkatalog-erweitern).
+
 ## Lokal bauen
 
 Statt das fertige Image zu laden:

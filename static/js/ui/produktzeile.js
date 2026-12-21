@@ -22,9 +22,6 @@ function unitOptionsHtml(name, current = null, keepBlank = false) {
     .join("");
 }
 
-// Symbol für den Notiz-Knopf der kompakten Zeile
-ICONS.note = "M3 18h12v-2H3v2zM3 6v2h18V6H3zm0 7h18v-2H3v2z";
-
 // v: { name, amount, unit, note }. extra: weitere Elemente am Zeilenende (Buttons).
 // compact: eine Zeile ohne Beschriftungen (Spaltenköpfe stehen einmal über der Liste), die Notiz klappt per
 // Knopf auf. Sie bleibt offen, wenn schon eine Notiz da ist. Der Rezept-Editor nutzt das, weil dort viele

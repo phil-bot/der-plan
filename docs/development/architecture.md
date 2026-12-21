@@ -12,6 +12,7 @@ DER PLAN besteht aus einem Python-Server ohne Fremdpakete, einer SQLite-Datei un
                                  ├── app/db.py        Schema, Zugangscodes, Kopieren von Vorlagen
                                  ├── app/costs.py     Kosten, Salden, Ausgleich, Plätze, Fahrtkosten
                                  ├── app/recipes.py   Mengen, Mitessende, Einkaufsliste
+                                 ├── app/supermarkt.py Produktkatalog (Namenssuche, Einheiten, Kategorien)
                                  ├── app/transfer.py  Export und Import
                                  ├── app/retention.py automatische Löschung
                                  ├── app/mail.py      SMTP-Versand
@@ -25,21 +26,22 @@ DER PLAN besteht aus einem Python-Server ohne Fremdpakete, einer SQLite-Datei un
       main.py             Routen, Prüfungen, HTTP-Handler, Startlogik
       db.py               Schema, Migration beim Start, Tokens, Standardwerte
       costs.py            Kostenverteilung, Salden, Ausgleich, Zimmer- und Fahrtplätze
-      recipes.py          Mengenberechnung, Mitessende, zusammengefasste Einkaufsliste
+      recipes.py          Mengenberechnung, Mitessende, zusammengefasste Einkaufsliste (rechnet mit dem Katalog)
+      supermarkt.py       Produktkatalog: Namenssuche, Einheiten umrechnen, Kategorien, Vorschläge
       transfer.py         Export/Import (JSON-Format, Version)
       retention.py        Löschung nach einem Jahr ohne Aufruf
       mail.py             Mailversand (SMTP, Testmodus)
       cli.py              Befehle für den Betreiber
-      supermarkt.json     Datenbasis für eine geplante Funktion, noch nicht angebunden
+      supermarkt.json     Produktkatalog (Kategorien, Einheiten-Umrechnung, Produkte), vom Betreiber erweiterbar
     static/               Frontend, wird unverändert ausgeliefert
       index.html          eine Seite, lädt die Skripte in fester Reihenfolge
       sw.js, manifest.webmanifest   PWA
       css/                tokens, layout, controls, components, views, themes
       js/core/            Konfiguration, DOM-Helfer, Datum, Aktualisierung
-      js/ui/              wiederverwendbare Bausteine (Formulare, Dialoge, Menü)
+      js/ui/              wiederverwendbare Bausteine (Formulare, Dialoge, Menü, Katalog, Produktzeile)
       js/views/           eine Datei je Tab
       js/app.js           Start, Tabs, Veranstaltung öffnen
-    tests/                test_api.py, test_costs.py
+    tests/                test_api.py, test_costs.py, supermarkt_test.json (fester Katalog für die Tests)
     docs/                 diese Dokumentation
     Dockerfile, docker-compose*.yml, .github/workflows/docker-publish.yml
 
@@ -49,6 +51,7 @@ DER PLAN besteht aus einem Python-Server ohne Fremdpakete, einer SQLite-Datei un
 - **Kein Benutzerkonto.** Der Zugang ist ein Zufallscode (Magic-Link). Der Server hat keine Liste und keine Suche von Veranstaltungen.
 - **Mandantentrennung.** Jede Abfrage ist an die Veranstaltung des Codes gebunden (`event_id`). IDs aus dem Request werden bei Zuordnungen gegen die Veranstaltung geprüft (`own_id`).
 - **Geld in ganzen Cent.** Beträge sind Ganzzahlen (`amount_cents`). Verteilung und Rest-Cent liegen in `app/costs.py`. Kommazahlen im Betrag werden nur an der Schnittstelle gelesen (`euro_to_cents`).
+- **Produktkatalog als Datei.** Zutaten und Einkaufsartikel müssen im Katalog `app/supermarkt.json` stehen. `app/supermarkt.py` liest ihn und prüft bei jedem Zugriff das Änderungsdatum der Datei (mtime): Eine Änderung gilt sofort, ohne Neustart. Eine fehlerhafte Datei lässt den letzten gültigen Stand aktiv. Gespeichert wird die Schreibweise des Katalogs, bereits gespeicherte Altdaten dürfen bleiben (Bestandsschutz). Die **Namenssuche steht zweimal** im Projekt, im Backend (`supermarkt.find`) und im Frontend (`js/ui/katalog.js`). Beide müssen dasselbe Ergebnis liefern.
 - **Eine Personenliste.** Teilnehmer sind überall dieselbe Tabelle: Kosten, Anwesenheit, Köche, Mitbringer, Zimmer, Fahrten.
 - **Schlüssel in Code und Datenbank sind deutsch oder englisch gemischt.** Tabs und Mahlzeiten heißen deutsch (`morgens`, `kosten`), Tabellen und Spalten englisch (`participants`, `amount_cents`). Das bleibt so, es ändert sich nichts an Daten oder Schnittstelle.
 

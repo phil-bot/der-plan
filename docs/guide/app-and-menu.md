@@ -33,7 +33,7 @@ Menü und Teilen-Dialog blenden weich ein und aus, außer das Gerät ist auf „
 
 ## Installierbare App (PWA)
 
-DER PLAN lässt sich wie eine App auf dem Startbildschirm oder Desktop installieren. Die Oberfläche wird dafür zwischengespeichert, **Daten werden nie zwischengespeichert**. Ohne Verbindung zum Server zeigt die App deshalb keine Veranstaltungsdaten. Nach einem Update der Software erscheint die neue Oberfläche beim nächsten Laden.
+DER PLAN lässt sich wie eine App auf dem Startbildschirm oder Desktop installieren. Online lädt die App die Oberfläche immer in der aktuellen Fassung vom Server. Eine Kopie wird nur als Rückfall für den Offline-Fall zwischengespeichert, **Daten werden nie zwischengespeichert**. Ohne Verbindung zum Server zeigt die App deshalb keine Veranstaltungsdaten. Nach einem Update der Software erscheint die neue Oberfläche beim nächsten Laden.
 
 ## Siehe auch
 

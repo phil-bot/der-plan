@@ -34,6 +34,7 @@ Wichtig:
 - Beim Start meldet der Server fehlende Konfiguration („CREATE_SECRET ist nicht gesetzt“, „Kein E-Mail-Versand konfiguriert“) und `DER PLAN läuft auf Port 8080`.
 - Zugangscodes werden in den Zugriffszeilen durch `***` ersetzt. Die regelmäßige Abfrage der Aktualisierung (`/api/revision`) wird nicht protokolliert.
 - Als Client-Adresse steht die des Reverse-Proxys, weil der Server `X-Forwarded-For` nicht auswertet.
+- Ist die Katalogdatei nach einer Änderung nicht lesbar, steht `supermarkt.json nicht lesbar, letzter Stand bleibt aktiv: …` im Log.
 - Unerwartete Fehler erscheinen als `Fehler bei <Methode> <Pfad>: …`. Die Nutzer sehen nur „Interner Fehler“.
 - Mit `MAIL_MODE=log` stehen Mails samt Links im Log. Nur zum Testen.
 
@@ -68,7 +69,8 @@ Der Server löscht Veranstaltungen, die **ein Jahr lang nicht aufgerufen** wurde
 | „Zugang ungültig. Bitte den Link aus deiner E-Mail verwenden.“ | Der Code ist falsch, gesperrt (`revoke`), als Lese-Link ersetzt oder die Veranstaltung ist gelöscht. Mit `events` und `token` prüfen. |
 | Links in Mails zeigen auf `localhost` | `BASE_URL` falsch (siehe [Konfiguration](installation-and-configuration.md#konfiguration)). |
 | Container ist `unhealthy` | `docker compose logs app` ansehen. Meist ein Startfehler, etwa fehlende Schreibrechte auf `/data` (Bind-Mount, UID 1000). |
-| Nach einem Update zeigt der Browser die alte Oberfläche | Seite neu laden. Die Oberfläche ist zwischengespeichert und wird bei einer neuen Version ersetzt. |
+| Nach einem Update zeigt der Browser die alte Oberfläche | Die App lädt die Oberfläche online immer frisch vom Server. Bleibt eine alte Fassung sichtbar, Seite hart neu laden und prüfen, ob ein Proxy oder CDN davor Antworten zwischenspeichert. Der Server sendet keine `Cache-Control`-Header für die Oberfläche. |
+| „… steht nicht im Katalog. Bitte einen Vorschlag aus der Liste wählen.“ | Das Produkt fehlt in `supermarkt.json`, siehe [Produktkatalog erweitern](#produktkatalog-erweitern). |
 | Der Import einer Datei schlägt fehl | Die Meldung nennt die Stelle (zum Beispiel ein Datum außerhalb des Zeitraums). Dateien bis 5 MB. Dateien aus einer neueren Version werden abgelehnt. |
 
 ## Produktkatalog erweitern
@@ -90,7 +92,15 @@ volumes:
 
 `units` ist eine Liste der Einheiten, in denen man das Produkt erfassen darf, zum Beispiel `"units": ["g", "kg", "EL", "TL", "Tasse"]`. Die erste ist die Vorgabe in der Auswahl. Erlaubt sind die Einheiten aus `unitConversions` sowie `g`, `ml` und `stk` (Schreibweisen wie „Stück“, „Pck.“ oder „EL“ gehen auch). Unbekannte Einträge werden ignoriert. Fehlt `units`, greift eine Automatik: die Einheit des Produkts samt `kg` oder `l`, Stück mit `pieceWeight` und ml, l, EL, TL, Tasse mit `density`. Dose, Glas, Becher, Pck., Päckchen, Bund, Scheibe, Prise und Messerspitze gibt es nur über `units`.
 
-Namen sollten im Singular stehen oder so, wie man sie im Rezept schreibt. Mehrzahl und Einzahl findet die App selbst. Namen müssen eindeutig sein.
+Namen sollten im Singular stehen oder so, wie man sie im Rezept schreibt. Mehrzahl und Einzahl findet die App selbst. Namen müssen eindeutig sein. Auch der Schlüssel eines Produkts zählt als Name. Weitere Schlüssel in der Datei (`defaultUnit`, `synonyms`, `unitAliases`) liest der Server derzeit nicht.
+
+Gut zu wissen:
+
+- Der Katalog liegt **im Image** (oder im Bind-Mount), nicht im Volume `/data` und nicht in der Datenbank. Ein [Backup](backup-and-update.md#backup) der Datenbank sichert ihn nicht. Eine eigene Katalogdatei gehört in die eigene Sicherung.
+- Die Datei muss für den Benutzer im Container (UID 1000) lesbar sein.
+- Beim Bind-Mount einer **einzelnen Datei** sieht der Container unter Umständen weiter die alte Fassung, wenn ein Editor die Datei ersetzt statt zu überschreiben. Dann den Container neu starten (`docker compose restart app`).
+- Fehlt die Datei, schlagen alle Aktionen mit Katalog (Rezepte, Einkaufsliste, Vorschläge) mit „Interner Fehler“ fehl. Ist sie vorhanden, aber fehlerhaft, bleibt der letzte gültige Stand aktiv. Nur beim allerersten Laden nach dem Start gibt es noch keinen, dann kommt derselbe Fehler.
+- Produkte, die später aus dem Katalog entfernt werden, bleiben in bestehenden Rezepten und Einkaufslisten erhalten (Bestandsschutz). Sie stehen in der Einkaufsliste unter „Nicht im Katalog“.
 
 ## Bekannte Grenzen
 

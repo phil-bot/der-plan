@@ -61,13 +61,13 @@ Die Teilnehmerliste einer Kategorie ist als JSON gespeichert. Beim Entfernen ein
 ### recipes, recipe_items, shopping_checks
 
 - `recipes`: `name` (eindeutig), `persons` (REAL > 0, „für wie viele Personen“), `link`, `details` (Markdown-Text).
-- `recipe_items`: `amount` (REAL, kann NULL sein), `unit`, `name`.
-- `shopping_checks`: gemerkte Haken für Rezept-Zutaten. `key` ist `<Name klein geschrieben>|<Einheit>`, `amount` die Menge, bei der der Haken gesetzt wurde. Steigt die benötigte Menge später, gilt der Haken nicht mehr.
+- `recipe_items`: `amount` (REAL, kann NULL sein), `unit`, `name` (Schreibweise des Katalogs), `note` (Notiz zur Zutat, zum Beispiel „gesiebt“).
+- `shopping_checks`: gemerkte Haken für Rezept-Zutaten. `key` ist `<Katalogname klein geschrieben>|<Einheit>`, die Einheit steht dabei schon nach der Umrechnung auf die Einheit des Katalogs, `amount` die Menge, bei der der Haken gesetzt wurde. Steigt die benötigte Menge später, gilt der Haken nicht mehr.
 
 ### meals und shopping_items
 
 - `meals`: `day`, `slot` (`morgens`, `mittags`, `abends`, `kuchen`), `description`, `details` (Notizen), `link` (veraltet: wird beim Start in `details` verschoben und bleibt leer), `cook_id`, `cook_group`, `recipe_id`.
-- `shopping_items`: freie Einkaufsartikel (`meal_id` NULL) und Artikel an einem Gericht (`meal_id` gesetzt, entfallen mit dem Gericht). Die Zutaten aus Rezepten stehen **nicht** in dieser Tabelle, sie werden bei jeder Abfrage berechnet (`shopping_ingredients`).
+- `shopping_items`: freie Einkaufsartikel (`meal_id` NULL) und Artikel an einem Gericht (`meal_id` gesetzt, entfallen mit dem Gericht). Felder: `name` (Schreibweise des Katalogs), `amount` (REAL, kann NULL sein), `unit` (leer, wenn keine Menge), `note`, `checked`. Die Zutaten aus Rezepten stehen **nicht** in dieser Tabelle, sie werden bei jeder Abfrage berechnet (`shopping_ingredients`).
 
 ### wish_lists und wishes
 
@@ -104,8 +104,9 @@ Hinweis: `time_from` und `time_to` stehen **nicht** im `CREATE TABLE`, sondern k
 `connect()` in `app/db.py` macht bei jedem Start:
 
 1. `SCHEMA` ausführen (nur fehlende Tabellen entstehen).
-2. `add_missing_columns`: ergänzt `events.meal_times`, `participants.factor`, `presence.time_from`, `presence.time_to`, `meals.recipe_id`, falls sie fehlen.
+2. `add_missing_columns`: ergänzt `events.meal_times`, `participants.factor`, `presence.time_from`, `presence.time_to`, `meals.recipe_id`, `recipe_items.note`, `shopping_items.amount` und `shopping_items.unit`, falls sie fehlen.
 3. Gerichtslinks in die Notizen verschieben (`meals.link` leeren).
+4. `migrate_shopping_notes`: **einmalig**, nur wenn `shopping_items.amount` in dieser Verbindung neu angelegt wurde (`had_amount`), werden Notizen wie „500 g“ oder „6“ in `amount` und `unit` übernommen, sofern der Artikel im Katalog steht und die Einheit passt. Ist der Katalog nicht lesbar, bleiben die Notizen stehen, und die Migration läuft nicht erneut.
 
 Regeln für Änderungen am Schema:
 
@@ -126,10 +127,10 @@ Regeln für Änderungen am Schema:
       "participants": [ { "name", "group", "factor" } ],
       "categories":   [ { "name", "presence_mode", "participants": [Namen] } ],
       "expenses":     [ { "category", "payer", "description", "amount_cents", "incurred_on" } ],
-      "recipes":      [ { "name", "persons", "link", "details", "items": [ { "amount", "unit", "name" } ] } ],
+      "recipes":      [ { "name", "persons", "link", "details", "items": [ { "amount", "unit", "name", "note" } ] } ],
       "shopping_checks": [ { "key", "amount" } ],
-      "meals":        [ { "recipe", "day", "slot", "description", "details", "link", "cook", "cook_group", "items": [ { "name", "note", "checked" } ] } ],
-      "shopping":     [ { "name", "note", "checked" } ],
+      "meals":        [ { "recipe", "day", "slot", "description", "details", "link", "cook", "cook_group", "items": [ { "name", "amount", "unit", "note", "checked" } ] } ],
+      "shopping":     [ { "name", "amount", "unit", "note", "checked" } ],
       "wish_lists":   [Namen],
       "wishes":       [ { "list", "kind", "text", "participant", "group", "done" } ],
       "presence":     [ { "participant", "day", "from", "to" } ],
@@ -149,9 +150,18 @@ Import (`import_event(conn, data, target=None)`: mit `target` wird eine bestehen
 
 Wer ein neues Feld einführt, erweitert **Export und Import** und erhöht `VERSION`, wenn ältere Programmversionen die Datei sonst falsch lesen würden. Der Rundlauf-Test (`test_export_import_roundtrip_and_replace`) vergleicht Export und Re-Export und fällt auf, wenn ein Feld fehlt.
 
+## Produktkatalog
+
+Der Katalog liegt **nicht in der Datenbank**, sondern in der Datei `app/supermarkt.json` (siehe [Architektur](architecture.md#grundprinzipien)). Die Datenbank enthält nur die Namen und Einheiten in der Schreibweise des Katalogs zum Zeitpunkt des Speicherns. Zu jeder Zeile der Einkaufsliste wird die Kategorie bei jeder Abfrage aus dem Katalog bestimmt.
+
+- Beim Schreiben (Rezepte, Artikel) prüft `catalog_item` in `app/main.py` Name, Menge und Einheit gegen den Katalog.
+- **Bestandsschutz:** Gespeicherte (Name, Einheit)-Paare dürfen unverändert bleiben, auch wenn sie nicht (mehr) zum Katalog passen. Ihre Kategorie ist dann „Nicht im Katalog“.
+- **Import und Vorlage kopieren prüfen den Katalog nicht.**
+- `VERSION` des Export-Formats blieb bei den später ergänzten Feldern `amount`, `unit` und `note` bei 7, weil ältere Dateien ohne diese Felder weiter importierbar sind (`_amount`, `_opt`). Test: `test_note_amount_unit_survive_export_and_import`.
+
 ## Vorlage kopieren
 
-`copy_structure` in `app/db.py` übernimmt beim Anlegen aus einer Vorlage: Teilnehmer, Kostenkategorien (mit Auswahl und Verteilung), Rezepte samt Zutaten, Listen (ohne Einträge) und Zeiten der Mahlzeiten. Die IDs der Auswahl in `cost_categories.participant_ids` werden dabei auf die neuen Teilnehmer umgeschrieben.
+`copy_structure` in `app/db.py` übernimmt beim Anlegen aus einer Vorlage: Teilnehmer, Kostenkategorien (mit Auswahl und Verteilung), Rezepte samt Zutaten, Listen (ohne Einträge) und Zeiten der Mahlzeiten. Die IDs der Auswahl in `cost_categories.participant_ids` werden dabei auf die neuen Teilnehmer umgeschrieben. Die Notizen der Zutaten (`recipe_items.note`) werden mitkopiert.
 
 ## Siehe auch
 

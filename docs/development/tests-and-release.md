@@ -19,7 +19,9 @@ Startet den **echten Server** in einem Thread auf einem zufälligen Port mit tem
 
 Zum Aufbau gehört eine gemeinsame Test-Veranstaltung mit den Teilnehmern Anna und Ben (Gruppe „Anna & Ben“), Carla und David sowie je einem Bearbeiten- (`W`) und Lese-Code (`R`). Hilfsfunktionen: `call(method, path, token, body)` (liefert Status und Antwort), `ok(...)` (erwartet 200 und liefert die Antwort) und `person(name)`.
 
-Die Tests decken ab: Zugang und Rollen, Anlegen mit Geheimwort und Adresse, Lese-Link (ein aktiver, Ersetzen, sichtbar für Bearbeiter), Kosten (Verteilungsarten, Kategorien löschen), Anwesenheit und Uhrzeiten, Gerichte, Rezepte, Mengen und Einkaufsliste, Gruppen, Faktor, Listen und Wünsche, Zimmer und Fahrten, Export und Import (auch ältere Dateien), Vorlage kopieren, Aufbewahrung und Löschung (Export vor Löschung, Fehlerfall).
+Die Tests decken ab: Zugang und Rollen, Anlegen mit Geheimwort und Adresse, Lese-Link (ein aktiver, Ersetzen, sichtbar für Bearbeiter), Kosten (Verteilungsarten, Kategorien löschen), Anwesenheit und Uhrzeiten, Gerichte, Rezepte, Mengen und Einkaufsliste, Gruppen, Faktor, Listen und Wünsche, Zimmer und Fahrten, Export und Import (auch ältere Dateien), Vorlage kopieren, Aufbewahrung und Löschung (Export vor Löschung, Fehlerfall) sowie der Produktkatalog: Namenssuche (Mehrzahl, Umlaute, „Ei“ gegen „Eis“), Umrechnung, Pflicht und Fehlertexte bei Rezepten und Artikeln, Bestandsschutz, Migration alter Notizen, Export und Import der Felder `amount`, `unit` und `note` sowie Gruppierung und Zusammenzählen in der Einkaufsliste.
+
+**Katalog in den Tests:** `test_api.py` ersetzt `supermarkt.PATH` durch `tests/supermarkt_test.json`, einen kleinen festen Katalog. Erweiterungen der echten `app/supermarkt.json` ändern die Testergebnisse dadurch nicht. Namen, die ein Test verwendet, müssen in dieser Testdatei stehen. Ein neues Produkt für einen Test gehört in `supermarkt_test.json`, nicht in den echten Katalog.
 
 Neue Tests:
 

@@ -63,7 +63,7 @@ static/
   sw.js          Service Worker (Shell-Cache, nie API)
   css/           tokens, layout, controls, components, views, themes
   js/core/       config (TOKEN, TABS, SLOTS), dom (Helfer, api, act, Icons), datum, refresh
-  js/ui/         wiederverwendbare UI-Teile (formulare, karte, personen, teilen, faktor, farben, installieren, katalog mit Vorschlagslisten, verlauf mit Seitenmenü)
+  js/ui/         wiederverwendbare UI-Teile (formulare, karte, personen, teilen, faktor, farben, installieren, katalog mit Vorschlagslisten, produktzeile für Produkt/Menge/Einheit/Notiz, verlauf mit Seitenmenü)
   js/views/      ein Tab je Datei (kosten, einkauf, essen, listen, anwesenheit, planung, einstellungen)
   js/app.js      Tabs, Rendering, Start (Anlegen/Import), Kopfzeile, Fußzeile im Seitenmenü
 tests/           test_api.py (Server im Thread, temporäre DB), test_costs.py (reine Logik)
@@ -86,7 +86,7 @@ demo-import.json   anonymisierte Beispieldaten für den Import
 - **Teilnehmer-Faktor** (`participants.factor`): 0 bis 9 in 0,25er-Schritten (Kind, Kleinkind, Familie usw.). Faktor 0 (Baby, Tier) wird nur aufgezählt und fließt in keine Berechnung ein (Preis, Betten, Essen). Der Faktor gilt immer bei Kosten und bei der Hochrechnung der Rezepte.
 - **Schema:** `SCHEMA` in `db.py` (`CREATE TABLE IF NOT EXISTS`). Für bestehende Datenbanken ergänzt `add_missing_columns` fehlende Spalten per `ALTER TABLE`. Was bei Schema-Änderungen zu tun ist, siehe Arbeitsregel 6.
 - **Export/Import:** `transfer.py` arbeitet mit Namen statt IDs, enthält keine Links und keine E-Mail-Adresse. Alte Exportdateien müssen importierbar bleiben (siehe Test `test_old_export_without_details_still_imports`). Bei Formatänderungen `VERSION` beachten. Import ist alles oder nichts.
-- **Produktkatalog:** Zutaten in Rezepten und Einkaufsartikel (`shopping_items`) müssen im Katalog stehen (`catalog_name`, `catalog_unit` in `main.py`). Gespeichert wird die Katalog-Schreibweise, Einheiten werden vereinheitlicht. Bereits gespeicherte, unveränderte Namen und Einheiten bleiben erlaubt (Bestandsschutz), der Import prüft nichts. Die Einkaufsliste rechnet Zutaten in die Katalog-Einheit um (`supermarkt.convert`) und liefert zu jeder Zeile `category` (Zeilen ohne Treffer: „Nicht im Katalog“, zuletzt). Die Namenssuche steht doppelt im Backend (`supermarkt.find`) und im Frontend (`katalog.js`), beide müssen gleich bleiben.
+- **Produktkatalog:** Zutaten in Rezepten und Einkaufsartikel (`shopping_items`) müssen im Katalog stehen (`catalog_item` in `main.py`: Name, Menge, Einheit). Gespeichert wird die Katalog-Schreibweise. Mit Menge ist nur eine Einheit aus `allowed_units` des Produkts erlaubt (Katalog-Feld `units`, sonst Automatik), ohne Menge entfällt die Einheit. Bereits gespeicherte, unveränderte (Name, Einheit)-Paare bleiben erlaubt (Bestandsschutz), der Import prüft nichts. Rezept-Zutaten und eigene Artikel haben dieselben Felder: Produkt, Menge, Einheit, Notiz (`recipe_items.note`, `shopping_items.amount/unit`). Beim ersten Start mit den neuen Spalten wandelt `migrate_shopping_notes` eindeutige Notizen („500 g“) einmalig in Menge und Einheit um. Die Einkaufsliste rechnet Zutaten in die Katalog-Einheit um (`supermarkt.convert`) und liefert zu jeder Zeile `category` (Zeilen ohne Treffer: „Nicht im Katalog“, zuletzt). Die Namenssuche steht doppelt im Backend (`supermarkt.find`) und im Frontend (`katalog.js`), beide müssen gleich bleiben.
 - **Standardlisten** für neue Veranstaltungen: „Mitbringsel“ und „Spiele“ (`DEFAULT_LISTS`).
 
 ## Sicherheit und Datenschutz
@@ -112,7 +112,7 @@ demo-import.json   anonymisierte Beispieldaten für den Import
 ## Tests
 
 - `tests/test_costs.py`: reine Logik der Kostenverteilung (Cent-Summen, Anwesenheitstage, Ausgleich).
-- `tests/test_api.py`: startet den echten Server in einem Thread mit temporärer Datenbank (`CREATE_SECRET=geheim`, `MAIL_MODE=log`, Mails werden abgefangen). Es gibt eine gemeinsame Test-Veranstaltung (Anna und Ben in der Gruppe „Anna & Ben“, Carla, David) mit Bearbeiten- und Lese-Code; darüber hinaus legt jeder Test seine Daten selbst an und benennt sie eindeutig. Die App selbst legt keine Beispieldaten an. Neue Tests als `test_...`-Funktion in dieselbe Datei; sie werden automatisch ausgeführt.
+- `tests/test_api.py`: startet den echten Server in einem Thread mit temporärer Datenbank (`CREATE_SECRET=geheim`, `MAIL_MODE=log`, Mails werden abgefangen). Es gibt eine gemeinsame Test-Veranstaltung (Anna und Ben in der Gruppe „Anna & Ben“, Carla, David) mit Bearbeiten- und Lese-Code; darüber hinaus legt jeder Test seine Daten selbst an und benennt sie eindeutig. Die App selbst legt keine Beispieldaten an. Der Produktkatalog der Tests ist fest (`tests/supermarkt_test.json`, gesetzt über `supermarkt.PATH`), damit Erweiterungen der echten `supermarkt.json` die Tests nicht ändern. Neue Tests als `test_...`-Funktion in dieselbe Datei; sie werden automatisch ausgeführt.
 - Die CI führt beide Dateien aus, bevor das Image gebaut wird. Ein roter Test blockiert das Veröffentlichen.
 
 ## Release und CI

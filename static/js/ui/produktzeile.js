@@ -31,7 +31,7 @@ function productRow(v = {}, extra = "", required = false, compact = false) {
   if (compact) {
     const hasNote = Boolean(v.note);
     return `<div class="row pz pz-compact" data-pz>
-    <input data-f="name" data-catalog list="products" autocomplete="off" maxlength="150" aria-label="Produkt" placeholder="Produkt" ${required ? "required" : ""} value="${esc(v.name || "")}">
+    <input data-f="name" data-catalog role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" maxlength="150" aria-label="Produkt" placeholder="Produkt suchen …" ${required ? "required" : ""} value="${esc(v.name || "")}">
     <input data-f="amount" inputmode="decimal" aria-label="Menge" placeholder="Menge" value="${fmtNum(v.amount ?? null)}">
     <select data-f="unit" aria-label="Einheit">${unitOptionsHtml(v.name || "", v.unit === undefined ? null : v.unit, keepBlank)}</select>
     <button type="button" class="btn ghost icon pz-notebtn ${hasNote ? "has-note" : ""}" data-note-toggle aria-expanded="${hasNote}" aria-label="Notiz" title="Notiz">${icon("note")}</button>
@@ -40,7 +40,7 @@ function productRow(v = {}, extra = "", required = false, compact = false) {
   </div>`;
   }
   return `<div class="row pz" data-pz>
-    <label class="grow2">Produkt <input data-f="name" data-catalog list="products" autocomplete="off" maxlength="150" placeholder="aus dem Katalog" ${required ? "required" : ""} value="${esc(v.name || "")}"></label>
+    <label class="grow2">Produkt <input data-f="name" data-catalog role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" maxlength="150" placeholder="Produkt suchen …" ${required ? "required" : ""} value="${esc(v.name || "")}"></label>
     <label class="mini">Menge <input data-f="amount" inputmode="decimal" value="${fmtNum(v.amount ?? null)}"></label>
     <label class="mini">Einheit <select data-f="unit">${unitOptionsHtml(v.name || "", v.unit === undefined ? null : v.unit, keepBlank)}</select></label>
     <label>Notiz <input data-f="note" maxlength="150" value="${esc(v.note || "")}"></label>

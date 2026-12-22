@@ -446,3 +446,49 @@ dialog.closing::backdrop { animation: fade-out 0.16s ease-in forwards; }
 
 /* Einkaufsliste nach Supermarkt-Abteilungen */
 .shop-group h3 { margin: var(--gap-l) 0 2px; font-size: var(--fs-s); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+
+/* Produktfeld mit Lupe und eigener Vorschlagsliste */
+input[data-catalog][data-catalog] {
+  padding-left: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808a99' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 9px center;
+  background-size: 16px;
+}
+[data-pz] { position: relative; }
+.ac {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-height: min(320px, 40dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--accent);
+  border-radius: var(--r);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+.ac-group {
+  position: sticky;
+  top: 0;
+  padding: 6px 12px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.ac-opt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--gap);
+  min-height: 44px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.ac-opt small { color: var(--muted); text-align: right; }
+.ac-opt:hover,
+.ac-opt[aria-selected="true"] { background: var(--bg); box-shadow: inset 4px 0 0 var(--accent); }
+.ac-empty { padding: 12px; color: var(--muted); }

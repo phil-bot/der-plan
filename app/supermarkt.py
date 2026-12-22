@@ -218,7 +218,7 @@ def suggestions():
     data = load()
     units = ["g", "kg", "ml", "l", label("stk")] + [label(k) for k in data["conversions"] if k not in ("kg", "l")]
     return {
-        "products": [{"name": p["name"], "unit": label(p["unit"]), "category": p["category"],
+        "products": [{"name": p["name"], "unit": label(p["unit"]), "category": data["categories"][p["category"]]["name"],
                       "units": allowed_units(p)} for p in data["products"]],
         "categories": sorted(data["categories"].values(), key=lambda c: c["sort"]),
         "units": list(dict.fromkeys(units)),

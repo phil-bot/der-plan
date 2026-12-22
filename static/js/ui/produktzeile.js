@@ -26,7 +26,7 @@ function unitOptionsHtml(name, current = null, keepBlank = false) {
 // compact: eine Zeile ohne Beschriftungen (Spaltenköpfe stehen einmal über der Liste), die Notiz klappt per
 // Knopf auf. Sie bleibt offen, wenn schon eine Notiz da ist. Der Rezept-Editor nutzt das, weil dort viele
 // Zeilen gleichzeitig offen sind.
-function productRow(v = {}, extra = "", required = false, compact = false) {
+function productRow(v = {}, extra = "", required = false, compact = false, label = "Produkt") {
   const keepBlank = v.amount != null && v.unit === "";
   if (compact) {
     const hasNote = Boolean(v.note);
@@ -40,7 +40,7 @@ function productRow(v = {}, extra = "", required = false, compact = false) {
   </div>`;
   }
   return `<div class="row pz" data-pz>
-    <label class="grow2">Produkt <input data-f="name" data-catalog role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" maxlength="150" placeholder="Produkt suchen …" ${required ? "required" : ""} value="${esc(v.name || "")}"></label>
+    <label class="grow2">${esc(label)} <input data-f="name" data-catalog role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" maxlength="150" placeholder="Produkt suchen …" ${required ? "required" : ""} value="${esc(v.name || "")}"></label>
     <label class="mini">Menge <input data-f="amount" inputmode="decimal" value="${fmtNum(v.amount ?? null)}"></label>
     <label class="mini">Einheit <select data-f="unit">${unitOptionsHtml(v.name || "", v.unit === undefined ? null : v.unit, keepBlank)}</select></label>
     <label>Notiz <input data-f="note" maxlength="150" value="${esc(v.note || "")}"></label>

@@ -10,7 +10,7 @@ function listTabs(lists, items, people) {
   </div>
   <div class="list-bar-row">
   <div class="subtabs" role="tablist" aria-label="Listen">
-  ${lists.map((l) => `<button type="button" role="tab" class="subtab" aria-selected="${l.id === activeList}" data-list-tab="${l.id}" data-allow-read>${esc(l.name)} <span class="muted">(${items.filter((i) => i.list_id === l.id).length})</span></button>`).join("")}
+  ${lists.map((l) => `<button type="button" role="tab" class="subtab" aria-selected="${l.id === activeList}" data-list-tab="${l.id}" data-allow-read>${esc(l.name)} <span class="muted">(${items.filter((i) => i.list_id === l.id && !(isBring(i) && i.done)).length})</span></button>`).join("")}
   </div>
   </div>
   ${active && editingList === active.id ? listEditForm(active) : ""}
@@ -25,8 +25,8 @@ function listTabs(lists, items, people) {
   </section>`;
 }
 function addForm(listId, people) {
-  return `<form class="row add-row" data-add-form="${listId}">
-  <label class="grow2">Text <input name="text" maxlength="200" required></label>
+  return `<form class="row add-row add-box" data-add-form="${listId}">
+  <label class="grow2">Was fehlt noch? <input name="text" maxlength="200" required></label>
   <label class="narrow">Wer bringt es mit? <select name="who">${whoOptions(people, packPerson, NO_PERSON)}</select></label>
   ${ibtn("add", "Hinzufügen", { type: "submit" })}
   </form>`;

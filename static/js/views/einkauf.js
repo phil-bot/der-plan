@@ -92,12 +92,14 @@ function shopGroups(items) {
   }
   return groups;
 }
+// Die Zahl am Reiter nennt nur offene Artikel
+const openShop = (items) => items.filter((i) => !i.checked).length;
 // Ein Unterreiter je Abteilung mit Artikeln, davor „Alle“. activeShop === null bedeutet „Alle“.
-function shopTabs(groups, total) {
+function shopTabs(groups, items) {
   const tab = (id, name, count) =>
     `<button type="button" role="tab" class="subtab" aria-selected="${activeShop === id}" data-shop-tab="${id === null ? "" : esc(String(id))}" data-allow-read>${esc(name)} <span class="muted">(${count})</span></button>`;
   return `<div class="subtabs shop-tabs" role="tablist" aria-label="Abteilungen">
-    ${tab(null, "Alle", total)}${groups.map((g) => tab(g.id, g.name, g.items.length)).join("")}
+    ${tab(null, "Alle", openShop(items))}${groups.map((g) => tab(g.id, g.name, openShop(g.items))).join("")}
   </div>`;
 }
 function shopList(groups) {
@@ -121,10 +123,11 @@ async function einkauf(view) {
   <section class="card">
     <h2>Einkaufsliste</h2>
     <p class="muted">Artikel aus dem Essensplan stehen hier auch, mit dem Hinweis „aus Essen“. Abhaken gilt überall. Produkte gibt es nur aus dem Katalog, die Liste ist nach Supermarkt-Abteilungen geordnet. Menge und Einheit sind optional.</p>
-    ${groups.length ? shopTabs(groups, items.length) : ""}
+    ${groups.length ? shopTabs(groups, items) : ""}
   </section>
   <section class="card" aria-label="Artikel">
-    ${ROLE === "read" ? "" : `<form id="shopForm">${productRow({}, ibtn("add", "Hinzufügen", { type: "submit" }), true)}</form>`}
+    <h2>${esc(activeShop === null ? "Alle Artikel" : groups.find((g) => g.id === activeShop).name)}</h2>
+    ${ROLE === "read" ? "" : `<form id="shopForm" class="add-box">${productRow({}, ibtn("add", "Hinzufügen", { type: "submit" }), true, false, "Was fehlt noch?")}</form>`}
     ${shopList(groups)}
   </section>`;
   const form = $("#shopForm");

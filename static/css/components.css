@@ -63,6 +63,11 @@ ul.list .main {
 .subtab[aria-selected="true"] .muted {
   color: inherit;
 }
+.add-box {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 16px;
+  margin-bottom: 12px;
+}
 .shop-tabs {
   margin: 12px 0 8px;
 }

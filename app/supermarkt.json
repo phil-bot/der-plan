@@ -2757,7 +2757,8 @@
       "density": 1.05,
       "unitOverrides": {
         "packung": 500,
-        "glas": 690
+        "glas": 690,
+        "dose": 400
       }
     },
     "gehackte tomaten": {
@@ -9355,25 +9356,6 @@
       ],
       "defaultUnit": "g",
       "density": 1.05
-    },
-    "stückige tomaten": {
-      "name": "Stückige Tomaten",
-      "categoryId": "konserven",
-      "unit": "g",
-      "units": [
-        "g",
-        "dose",
-        "el",
-        "glas",
-        "tasse",
-        "packung"
-      ],
-      "defaultUnit": "g",
-      "density": 1.05,
-      "unitOverrides": {
-        "dose": 400,
-        "packung": 400
-      }
     },
     "datteltomaten dose": {
       "name": "Datteltomaten (Dose)",
@@ -21496,7 +21478,7 @@
     "tomaten dose": "gehackte tomaten",
     "tomaten gehackt": "gehackte tomaten",
     "tomaten passiert": "passierte tomaten",
-    "tomaten stückig": "stückige tomaten",
+    "tomaten stückig": "gehackte tomaten",
     "tomatenketchup": "ketchup",
     "tomatenmark dreifach": "tomatenmark",
     "tomatenmark tube": "tomatenmark",
@@ -21543,7 +21525,8 @@
     "fanta": "orangenlimonade",
     "grillwurst": "bratwurst",
     "holzkohle": "grillkohle",
-    "becher": "pappbecher"
+    "becher": "pappbecher",
+    "stückige tomaten": "gehackte tomaten"
   },
   "unitAliases": {
     "g": [

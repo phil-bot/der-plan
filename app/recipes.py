@@ -69,6 +69,42 @@ def amount_text(amount, unit):
     return f"{s.replace('.', ',')} {unit}".strip()
 
 
+def group_items(items):
+    """Markiert gleiche Produkte für die gemeinsame Anzeige. Jeder Eintrag bekommt „group“ (Name des Produkts)
+    und „total“ (Summe aller Einträge dieser Gruppe mit demselben Haken-Stand). Gespeichert wird nichts."""
+    sums = {}
+    for it in items:
+        product = supermarkt.find(it["name"])
+        it["group"] = (product["name"] if product else it["name"]).casefold()
+        it["group_name"] = product["name"] if product else it["name"]
+        s = sums.setdefault((it["group"], bool(it["checked"])),
+                            {"product": product, "units": {}, "missing": False, "used": None})
+        amount, unit, used = it["amount"], it["unit"], it.pop("used", None)
+        if not amount:
+            s["missing"] = True
+            continue
+        if "key" not in it:  # eigene Artikel umrechnen, Rezept-Zutaten sind es schon
+            key = supermarkt.unit_key(unit)
+            used = key if key in supermarkt.CONTAINERS else None
+            converted = supermarkt.convert(amount, unit, product) if product else None
+            amount, unit = converted or supermarkt.plain(amount, unit)
+        s["used"] = s["used"] or used
+        s["units"][unit] = s["units"].get(unit, 0) + amount
+    for it in items:
+        s = sums[(it["group"], bool(it["checked"]))]
+        parts = []
+        for unit, amount in s["units"].items():
+            part = amount_text(amount, unit) or f"{amount:g}".replace(".", ",")
+            if s["product"] and unit == supermarkt.label(s["product"]["unit"]):
+                hint = supermarkt.containers(amount, s["product"], s["used"])
+                part += f" ({hint})" if hint else ""
+            parts.append(part)
+        if s["missing"] and parts:
+            parts.append("ohne Menge")
+        it["total"] = " + ".join(parts)
+    return items
+
+
 def shopping_ingredients(conn, eid):
     """Eine Zeile je Zutat und Einheit, nach Kategorien des Katalogs sortiert.
 
@@ -121,6 +157,7 @@ def shopping_ingredients(conn, eid):
         line["quantity"] = amount_text(line["amount"], line["unit"])
         product, used = line.pop("product", None), line.pop("container", None)
         if product and line["quantity"] and line["unit"] == supermarkt.label(product["unit"]):
+            line["used"] = used
             hint = supermarkt.containers(line["amount"], product, used)
             if hint:
                 line["quantity"] += f" ({hint})"

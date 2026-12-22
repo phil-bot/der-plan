@@ -210,6 +210,7 @@ def convert(amount, unit, product):
     return (grams / piece, label("stk")) if piece else None
 
 
+TOLERANCE = 0.1
 CONTAINERS = {"dose": ("Dose", "Dosen"), "glas": ("Glas", "Gläser")}
 
 
@@ -222,7 +223,10 @@ def containers(amount, product, used=None):
     key = next((k for k in keys if k in CONTAINERS and k in product["sizes"]), None)
     if not key:
         return ""
-    n = max(1, math.ceil(amount / product["sizes"][key] - 1e-6))
+    size = product["sizes"][key]
+    n = max(1, int(amount // size))
+    if amount - n * size > amount * TOLERANCE + 1e-6:  # aufrunden nur, wenn sonst mehr als 10 % fehlen
+        n += 1
     return f"≈ {n} {CONTAINERS[key][n > 1]}"
 
 

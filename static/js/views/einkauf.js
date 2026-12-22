@@ -18,6 +18,29 @@ function shopRow(i, withOrigin = true) {
     <span class="main">${esc(i.name)}${i.quantity ? ` <span class="muted">· ${esc(i.quantity)}</span>` : ""}${i.note ? ` <span class="muted">· ${esc(i.note)}</span>` : ""}${origin ? `<br>${origin}` : ""}</span>
     <span class="item-actions"><button type="button" class="btn ghost icon" data-shop-edit="${i.id}" aria-label="${esc(i.name)} bearbeiten" title="Bearbeiten">${icon("edit")}</button></span></li>`;
 }
+// Gleiche Produkte mit demselben Haken-Stand als eine Zeile (die Summe liefert der Server)
+function shopLines(items) {
+  const lines = new Map();
+  for (const i of items) {
+    const id = `${i.group}|${i.checked ? 1 : 0}`;
+    if (!lines.has(id)) lines.set(id, { id, items: [] });
+    lines.get(id).items.push(i);
+  }
+  return [...lines.values()];
+}
+function shopLine(line) {
+  if (line.items.length === 1) return shopRow(line.items[0]);
+  const first = line.items[0];
+  // Beim Bearbeiten eines Einzelpostens bleibt die Zeile offen
+  const open = openShopLines.has(line.id) || line.items.some((i) => i.key === undefined && i.id === editingShop);
+  return `<li class="shop-multi ${first.checked ? "done" : ""}">
+    <div class="shop-head">
+    <input type="checkbox" data-group-check="${esc(line.id)}" ${first.checked ? "checked" : ""} aria-label="${esc(first.group_name)} erledigt">
+    <button type="button" class="linkbtn shop-toggle" data-group-toggle="${esc(line.id)}" aria-expanded="${open}" data-allow-read><span class="main">${esc(first.group_name)}${first.total ? ` <span class="muted">· ${esc(first.total)}</span>` : ""}</span> <span class="tag">${line.items.length} Posten ${open ? "▴" : "▾"}</span></button>
+    </div>
+    ${open ? `<ul class="list shop-sub">${line.items.map((i) => shopRow(i)).join("")}</ul>` : ""}
+  </li>`;
+}
 function shopEdit(i) {
   const buttons = `<button class="btn danger icon" type="button" data-shop-delete="${i.id}" data-name="${esc(i.name)}" aria-label="${esc(i.name)} löschen" title="Löschen">${icon("trash")}</button>
     ${ibtn("save", "Speichern", { type: "submit" })}`;
@@ -93,7 +116,7 @@ function shopGroups(items) {
   return groups;
 }
 // Die Zahl am Reiter nennt nur offene Artikel
-const openShop = (items) => items.filter((i) => !i.checked).length;
+const openShop = (items) => shopLines(items).filter((l) => !l.items[0].checked).length;
 // Ein Unterreiter je Abteilung mit Artikeln, davor „Alle“. activeShop === null bedeutet „Alle“.
 function shopTabs(groups, items) {
   const tab = (id, name, count) =>
@@ -109,7 +132,7 @@ function shopList(groups) {
       .map(
         (g) =>
           // bei nur einer Abteilung nennt schon der Reiter den Namen
-          `<section class="shop-group">${activeShop === null ? `<h3>${esc(g.name)}</h3>` : ""}<ul class="list">${g.items.map((i) => shopRow(i)).join("")}</ul></section>`,
+          `<section class="shop-group">${activeShop === null ? `<h3>${esc(g.name)}</h3>` : ""}<ul class="list">${shopLines(g.items).map(shopLine).join("")}</ul></section>`,
       )
       .join("") || '<ul class="list"><li class="muted">Leer.</li></ul>'
   );
@@ -144,6 +167,30 @@ async function einkauf(view) {
         const group = groups.find((g) => String(g.id) === id);
         activeShop = group ? group.id : null;
         editingShop = null;
+        einkauf(view);
+      }),
+  );
+  view.querySelectorAll("[data-group-toggle]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        const id = b.dataset.groupToggle;
+        if (!openShopLines.delete(id)) openShopLines.add(id);
+        einkauf(view);
+      }),
+  );
+  // Der Haken an der Sammelzeile gilt für alle Einzelposten
+  view.querySelectorAll("[data-group-check]").forEach(
+    (c) =>
+      (c.onchange = async () => {
+        const line = shopLines(items).find((l) => l.id === c.dataset.groupCheck);
+        for (const i of line ? line.items : []) {
+          const ok = await quiet(
+            i.key === undefined
+              ? act("PATCH", "/shopping/" + i.id, { checked: c.checked })
+              : act("PUT", "/shopping/ingredient", { key: i.key, checked: c.checked }),
+          );
+          if (!ok) break;
+        }
         einkauf(view);
       }),
   );

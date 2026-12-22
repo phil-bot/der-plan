@@ -20,7 +20,7 @@ from urllib.parse import urlparse, unquote
 
 from app import mail, retention, transfer
 from app import supermarkt
-from app.recipes import meal_persons, recipes_list, scaled, amount_text, shopping_ingredients
+from app.recipes import meal_persons, recipes_list, scaled, amount_text, shopping_ingredients, group_items
 from app.costs import (balances, expense_shares, settle, participants_json, places, ride_shares,
                        valid_factor, FACTOR_ERROR, MAX_AMOUNT_CENTS)
 from app.db import (connect, resolve, new_token, create_event, copy_structure, touch_event, read_link_token,
@@ -638,7 +638,7 @@ def shopping_list(conn, eid):
         it["quantity"] = amount_text(it["amount"], it["unit"])
     items += shopping_ingredients(conn, eid)
     items.sort(key=lambda x: (x["category"]["sort"], bool(x["checked"]), x["name"].casefold()))
-    return items
+    return group_items(items)
 
 
 def catalog_item(d, field, keep=frozenset()):

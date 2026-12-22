@@ -872,6 +872,16 @@ def test_package_sizes_synonyms_and_container_hint():
         ok("POST", "/meals", t, {"day": "2027-03-02", "slot": "abends", "recipe_id": rid})
         line = [x for x in ok("GET", "/shopping", t) if x["name"] == "Kidneybohnen"][0]
         assert line["quantity"] == "500 g (≈ 2 Dosen)", line["quantity"]
+        assert supermarkt.containers(813, beans) == "≈ 3 Dosen"  # es fehlen nur 8 %
+        assert supermarkt.containers(850, beans) == "≈ 4 Dosen"
+        assert find("Stückige Tomaten")["name"] == "Gehackte Tomaten"
+        for amount, unit in ((1, "Dose"), (400, "g"), (400, "g")):
+            ok("POST", "/shopping", t, {"name": "Passierte Tomaten", "amount": amount, "unit": unit})
+        own = [x for x in ok("GET", "/shopping", t) if x["name"] == "Passierte Tomaten"]
+        assert len(own) == 3 and {x["total"] for x in own} == {"1,2 kg (≈ 3 Dosen)"}, own
+        ok("PATCH", f"/shopping/{own[0]['id']}", t, {"checked": True})
+        own = [x for x in ok("GET", "/shopping", t) if x["name"] == "Passierte Tomaten"]
+        assert sorted(x["total"] for x in own) == ["400 g (≈ 1 Dose)", "800 g (≈ 2 Dosen)", "800 g (≈ 2 Dosen)"]
     finally:
         supermarkt.PATH = old
 

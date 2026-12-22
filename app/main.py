@@ -31,9 +31,13 @@ BOOT = str(int(time.time()))  # nach Neustart laden alle Clients einmal neu
 REVISIONS = {}  # event_id -> Anzahl Änderungen seit dem Start
 ROUTES = []  # (method, regex, handler, auth, write, body_limit)
 LOCK = threading.Lock()  # eine SQLite-Verbindung für alle Anfragen
-SECRET_LOCK = threading.Lock()  # Geheimwort-Prüfungen nacheinander, ohne andere Anfragen aufzuhalten
+SECRET_LOCK = threading.Lock()  # schützt SECRET_FAILS
+SECRET_FAILS = {}  # Absender -> Zeitpunkte der falschen Geheimwörter
+SECRET_MAX_FAILS = 5  # so viele Fehlversuche je Absender ...
+SECRET_WINDOW = 600  # ... in diesem Zeitraum (Sekunden), danach 429
 MEAL_SLOTS = ("morgens", "mittags", "abends", "kuchen")
 PRESENCE_MODES = ("none", "presence_days")
+TRAVEL_CATEGORY = "Fahrtkosten"  # Name wie in static/js/views/kosten.js
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_BODY = 1_000_000
@@ -84,6 +88,14 @@ def optional_text(value, max_len=300, field="Text"):
 def app_version():
     """Version des laufenden Images (vom Build aus dem Git-Tag gesetzt), lokal \"dev\"."""
     return os.environ.get("APP_VERSION", "").strip() or "dev"
+
+
+def event_name(value):
+    """Name einer Veranstaltung: eine Zeile ohne Steuerzeichen (er steht im Betreff der Mails)."""
+    s = text(value, 120, "Name")
+    if not s.isprintable():
+        raise ApiError(400, "Der Name darf keine Zeilenumbrüche oder Steuerzeichen enthalten")
+    return s
 
 
 def euro_to_cents(value):
@@ -185,15 +197,35 @@ def mail_body(name, write_link, read_link):
             "Wer den Schreib-Link hat, kann die Veranstaltung ändern oder löschen.\n\nDER PLAN")
 
 
-def check_secret(d):
-    """Geheimwort prüfen. Läuft VOR der globalen Sperre, damit die Bremse niemanden sonst aufhält."""
+def client_address(handler):
+    """Absender für die Bremse beim Geheimwort. Mit TRUST_PROXY zählt der letzte Eintrag in
+    X-Forwarded-For, also der, den der eigene Reverse-Proxy angehängt hat."""
+    if os.environ.get("TRUST_PROXY", "").strip().lower() in ("1", "true", "on", "yes"):
+        forwarded = handler.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
+        if forwarded:
+            return forwarded
+    return handler.client_address[0]
+
+
+def check_secret(d, client):
+    """Geheimwort prüfen. Läuft VOR der globalen Sperre, damit die Bremse niemanden sonst aufhält.
+    Nach zu vielen Fehlversuchen wird der Absender eine Zeit lang abgewiesen."""
     expected = os.environ.get("CREATE_SECRET", "")
     if not expected:
         raise ApiError(403, "Anlegen ist deaktiviert (CREATE_SECRET nicht gesetzt).")
     with SECRET_LOCK:
-        if not hmac.compare_digest(str(d.get("secret", "")).encode(), expected.encode()):
-            time.sleep(1)  # bremst das Raten des Geheimworts
-            raise ApiError(403, "Geheimwort falsch.")
+        now = time.monotonic()
+        for key in list(SECRET_FAILS):
+            SECRET_FAILS[key] = [t for t in SECRET_FAILS[key] if now - t < SECRET_WINDOW]
+            if not SECRET_FAILS[key]:
+                del SECRET_FAILS[key]
+        if len(SECRET_FAILS.get(client, ())) >= SECRET_MAX_FAILS:
+            raise ApiError(429, "Zu viele Fehlversuche. Bitte in einigen Minuten erneut versuchen.")
+        if hmac.compare_digest(str(d.get("secret", "")).encode(), expected.encode()):
+            return
+        SECRET_FAILS.setdefault(client, []).append(now)
+    time.sleep(1)  # bremst das Raten des Geheimworts
+    raise ApiError(403, "Geheimwort falsch.")
 
 
 def authorize_create(conn, d):
@@ -251,7 +283,7 @@ def version_info(ctx, _):
 def create_event_route(ctx, _):
     d, conn = ctx["body"], ctx["conn"]
     email = authorize_create(conn, d)
-    name = text(d.get("name"), 120, "Name")
+    name = event_name(d.get("name"))
     df, dt = valid_date(d.get("date_from"), "Von"), valid_date(d.get("date_to"), "Bis")
     if bool(df) != bool(dt):
         raise ApiError(400, "Bitte Von und Bis gemeinsam angeben oder beide leer lassen.")
@@ -299,15 +331,33 @@ def event_info(ctx, _):
     return info
 
 
+def check_range_change(conn, eid, df, dt):
+    """Verhindert, dass Anwesenheiten oder Essen durch einen neuen Zeitraum herausfallen. Einträge, die
+    schon vorher außerhalb lagen, zählen nicht: Sie ließen sich in der Oberfläche nicht entfernen."""
+    old = conn.execute("SELECT date_from, date_to FROM events WHERE id = ?", (eid,)).fetchone()
+    found = []
+    for table, label in (("presence", "Anwesenheit"), ("meals", "Essen")):
+        days = [r["day"] for r in conn.execute(f"SELECT DISTINCT day FROM {table} WHERE event_id = ? ORDER BY day",
+                                               (eid,))]
+        lost = [d for d in days if old["date_from"] <= d <= old["date_to"] and not (df and df <= d <= dt)]
+        if lost:
+            dates = ", ".join(datetime.date.fromisoformat(d).strftime("%d.%m.") for d in lost[:5])
+            found.append(f"{label} ({dates}{' …' if len(lost) > 5 else ''})")
+    if found:
+        raise ApiError(400, f"Außerhalb des neuen Zeitraums gibt es noch Einträge: {' und '.join(found)}. "
+                            "Bitte zuerst entfernen.")
+
+
 @route("PATCH", r"/api/event", write=True)
 def update_event(ctx, _):
     d, conn, eid = ctx["body"], ctx["conn"], ctx["eid"]
-    name = text(d.get("name"), 120, "Name")
+    name = event_name(d.get("name"))
     df, dt = valid_date(d.get("date_from"), "Von"), valid_date(d.get("date_to"), "Bis")
     if bool(df) != bool(dt):
         raise ApiError(400, "Bitte Von und Bis gemeinsam angeben")
     if df and dt and dt < df:
         raise ApiError(400, "Das Enddatum liegt vor dem Startdatum")
+    check_range_change(conn, eid, df, dt)
     conn.execute("UPDATE events SET name = ?, date_from = ?, date_to = ? WHERE id = ?", (name, df, dt, eid))
     conn.commit()
     return event_info(ctx, None)
@@ -384,15 +434,25 @@ def get_participants(ctx, _):
     return participants_list(ctx["conn"], ctx["eid"])
 
 
+def join_travel_category(conn, eid, pid):
+    """Neue Teilnehmer kommen in die Kategorie „Fahrtkosten“, falls es sie gibt (dort sind alle beteiligt)."""
+    cat = conn.execute("SELECT id, participant_ids FROM cost_categories WHERE event_id = ? AND name = ?",
+                       (eid, TRAVEL_CATEGORY)).fetchone()
+    if cat:
+        conn.execute("UPDATE cost_categories SET participant_ids = ? WHERE id = ?",
+                     (participants_json(json.loads(cat["participant_ids"]) + [pid]), cat["id"]))
+
+
 @route("POST", r"/api/participants", write=True)
 def add_participant(ctx, _):
     d, conn = ctx["body"], ctx["conn"]
     try:
-        conn.execute("INSERT INTO participants (event_id, name, group_name, factor) VALUES (?, ?, ?, ?)",
+        cur = conn.execute("INSERT INTO participants (event_id, name, group_name, factor) VALUES (?, ?, ?, ?)",
                      (ctx["eid"], text(d.get("name"), 80, "Name"), str(d.get("group_name", "")).strip()[:80],
                       factor_value(1 if d.get("factor") in (None, "") else d["factor"])))
     except sqlite3.IntegrityError:
         raise ApiError(400, "Diesen Teilnehmer gibt es schon.")
+    join_travel_category(conn, ctx["eid"], cur.lastrowid)
     conn.commit()
     return participants_list(conn, ctx["eid"])
 
@@ -1100,10 +1160,11 @@ register("rides", "ride_members", "ride_id", "Fahrt", rides_list, ride_fields)
 # ---------- HTTP ----------
 class Handler(BaseHTTPRequestHandler):
     server_version = "DerPlan/4.0"
+    timeout = 30  # Sekunden ohne Daten, dann wird die Verbindung geschlossen
     conn = None
 
     def log_message(self, fmt, *args):
-        if "/api/revision" in self.path:  # alle 3 Sekunden, würde das Log füllen
+        if "/api/revision" in getattr(self, "path", ""):  # ohne path: Timeout vor der Anfragezeile  # alle 3 Sekunden, würde das Log füllen
             return
         line = re.sub(r"([?&]t=|/)[A-Za-z0-9_-]{20,}", r"\1***", fmt % args)  # Zugangscode nicht loggen
         sys.stderr.write("%s - %s\n" % (self.address_string(), line))
@@ -1130,12 +1191,17 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:")
+        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(data)
 
     def read_body(self, limit):
-        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length < 0:  # read(-1) würde ohne Grenze lesen
+            raise ApiError(400, "Ungültige Längenangabe")
         if length > limit:
             raise ApiError(413, "Anfrage zu groß")
         raw = self.rfile.read(length) if length else b""
@@ -1161,7 +1227,7 @@ class Handler(BaseHTTPRequestHandler):
                 if method in ("POST", "PUT", "PATCH"):
                     ctx["body"] = self.read_body(limit)
                 if secret:
-                    check_secret(ctx["body"])
+                    check_secret(ctx["body"], client_address(self))
                 with LOCK:
                     try:
                         if auth:

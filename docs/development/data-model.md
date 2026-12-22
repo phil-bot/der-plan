@@ -2,7 +2,7 @@
 
 Die Datenbank ist eine SQLite-Datei (`DB_PATH`, im Container `/data/app.db`). Das Schema steht als `SCHEMA` in `app/db.py` und wird bei jedem Start mit `CREATE TABLE IF NOT EXISTS` eingespielt, danach ergänzt `add_missing_columns` fehlende Spalten. `PRAGMA foreign_keys = ON` ist gesetzt, Löschungen laufen also über die Fremdschlüssel.
 
-Jede Tabelle (außer `access_tokens` und den Kindtabellen von Rezepten) trägt eine `event_id`. Jede Abfrage filtert darauf. Das ist die Mandantentrennung.
+Jede Tabelle (außer `events` und `recipe_items`) trägt eine `event_id`. Jede Abfrage filtert darauf. Das ist die Mandantentrennung.
 
 ## Übersicht
 
@@ -110,7 +110,7 @@ Hinweis: `time_from` und `time_to` stehen **nicht** im `CREATE TABLE`, sondern k
 
 Regeln für Änderungen am Schema:
 
-- **Nur additiv.** Neue Spalte: im `CREATE TABLE` eintragen **und** in `add_missing_columns` mit Standardwert, sonst fehlt sie in bestehenden Datenbanken. Eine Ausnahme ist die bereits beschriebene `presence`-Tabelle.
+- Es gibt keine Pauschalregel: Ob und wie ein bestehendes Schema angepasst wird, hängt von der Aufgabe ab und wird vorher im Plan angesprochen (siehe `CLAUDE.md`). Neue Spalte: im `CREATE TABLE` eintragen **und** in `add_missing_columns` mit Standardwert, sonst fehlt sie in bestehenden Datenbanken. Eine Ausnahme ist die bereits beschriebene `presence`-Tabelle.
 - Bestehende Veranstaltungen dürfen nach einem Update nichts verlieren und müssen mit Standardwerten weiterlaufen.
 - Es gibt keine Versionstabelle und keine Rückwärts-Migration. Umbauten, die über „Spalte hinzufügen“ hinausgehen (Umbenennen, Löschen, Typwechsel), brauchen einen eigenen, sorgfältig getesteten Schritt in `connect()` und eine Notiz in [Backup und Update](../operations/backup-and-update.md#was-beim-start-mit-der-datenbank-passiert).
 - Neue Felder gehören auch in Export und Import, siehe unten.
@@ -145,6 +145,8 @@ Import (`import_event(conn, data, target=None)`: mit `target` wird eine bestehen
 - Prüft `format` und `version`. Eine **höhere** Version als `VERSION` wird abgelehnt.
 - Ältere Dateien bleiben lesbar: Fehlende Felder bekommen Standardwerte (zum Beispiel Standardzeiten der Mahlzeiten).
 - Höchstens 5000 Einträge je Liste.
+- Rezept-Links, die nicht mit `http://` oder `https://` beginnen, entfallen. Steuerzeichen im Namen werden durch Leerzeichen ersetzt.
+- Der Export lässt Anwesenheiten und Essen außerhalb des Zeitraums weg, damit die Datei importierbar bleibt.
 - Alles läuft in **einer Transaktion**. Ein Fehler stellt den vorherigen Stand wieder her, die Meldung nennt die Stelle (`TransferError`).
 - Beim Import in eine bestehende Veranstaltung werden deren Daten, Name, Zeitraum und Mahlzeitenzeiten ersetzt. Zugangscodes, Adresse und `last_access` bleiben.
 

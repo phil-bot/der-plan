@@ -42,7 +42,7 @@ python3 -m app.cli events | new-event "Name" [von] [bis] | token <id> write|read
 
 `local_test.sh` ist ein persönliches Hilfsskript des Maintainers (entpackt `../der-plan.zip`, testet, baut). Nicht darauf verlassen und nicht verändern, außer auf Wunsch.
 
-Konfiguration nur über Umgebungsvariablen (siehe `.env.example`): `BASE_URL`, `CREATE_SECRET`, `MAX_EVENTS_PER_DAY`, `SMTP_HOST/PORT/USER/PASSWORD/FROM`, `MAIL_MODE=log` (nur Test), `DB_PATH`, `PORT`, `APP_VERSION`.
+Konfiguration nur über Umgebungsvariablen (siehe `.env.example`): `BASE_URL`, `CREATE_SECRET`, `MAX_EVENTS_PER_DAY`, `SMTP_HOST/PORT/USER/PASSWORD/FROM`, `MAIL_MODE=log` (nur Test), `TRUST_PROXY` (hinter Reverse-Proxy), `DB_PATH`, `PORT`, `APP_VERSION`.
 
 ## Repository-Struktur
 
@@ -93,7 +93,7 @@ demo-import.json   anonymisierte Beispieldaten für den Import
 
 - Zugang nur per Token im `Authorization: Bearer`-Header. Es gibt keine Liste oder Suche von Veranstaltungen. Der Bearbeiten-Token wird nur als SHA-256-Hash gespeichert, der Lese-Token zusätzlich im Klartext (damit er dauerhaft angezeigt werden kann). Es gibt höchstens einen aktiven Lese-Link; ein neuer macht den alten ungültig.
 - Token dürfen nicht in Logs landen (`log_message` maskiert sie) und nicht in Fehlermeldungen oder Exporten.
-- Anlegen nur mit `CREATE_SECRET` (Vergleich mit `hmac.compare_digest`, Verzögerung bei falschem Wert), mit konfiguriertem Mailversand und innerhalb von `MAX_EVENTS_PER_DAY`. Die E-Mail-Adresse ist beim Anlegen Pflicht, wird aber nur auf Wunsch gespeichert (nur für den Export vor der Löschung).
+- Anlegen nur mit `CREATE_SECRET` (Vergleich mit `hmac.compare_digest`, Verzögerung bei falschem Wert, höchstens 5 Fehlversuche in 10 Minuten je Absender), mit konfiguriertem Mailversand und innerhalb von `MAX_EVENTS_PER_DAY`. Die E-Mail-Adresse ist beim Anlegen Pflicht, wird aber nur auf Wunsch gespeichert (nur für den Export vor der Löschung).
 - Automatische Löschung: 1 Jahr ohne Aufruf (`retention.py`). Ist eine Adresse hinterlegt, geht vorher ein JSON-Export per Mail raus; schlägt der Versand fehl, wird nicht gelöscht.
 - Content-Security-Policy ist streng (`default-src 'self'`): **keine Inline-Skripte, keine externen Ressourcen, keine CDN-Einbindungen.** Ausgaben im Frontend immer mit `esc()` escapen.
 

@@ -12,7 +12,7 @@ Ein Teilnehmer ist eine Person **oder eine ganze Familie**. Jeder Eintrag hat:
 | Gruppe | Optional. Siehe unten. |
 | Faktor/Personen | Gewicht des Eintrags, Standard 1. |
 
-Neue Teilnehmer legt man über das Plus an. Das Formular bleibt danach offen, damit man mehrere Personen nacheinander eintragen kann. Der Stift öffnet das Bearbeiten, dort steht auch das Entfernen.
+Neue Teilnehmer legt man über das Plus an. Gibt es die Kostenkategorie „Fahrtkosten“, sind sie dort automatisch beteiligt. Das Formular bleibt danach offen, damit man mehrere Personen nacheinander eintragen kann. Der Stift öffnet das Bearbeiten, dort steht auch das Entfernen.
 
 ### Faktor/Personen
 
@@ -57,7 +57,7 @@ Der Kalender zeigt die Teilnehmer untereinander und die Tage nebeneinander. Vora
 
 - Ein Tippen auf ein Feld schaltet die Anwesenheit des Tages um (Haken).
 - Die letzte Zeile **Anwesend** zeigt, wie viele Teilnehmer an jedem Tag da sind (ohne Faktor 0).
-- Anwesenheit lässt sich nur für Tage innerhalb des Zeitraums eintragen. Ändert man den Zeitraum, sollten die Eintragungen danach geprüft werden.
+- Anwesenheit lässt sich nur für Tage innerhalb des Zeitraums eintragen. Ein Zeitraum lässt sich nicht so ändern, dass eingetragene Anwesenheiten oder Essen herausfallen: Diese zuerst entfernen.
 
 ### Ankunft und Abreise
 

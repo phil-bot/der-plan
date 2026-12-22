@@ -48,6 +48,7 @@ Die Konfiguration läuft **ausschließlich über Umgebungsvariablen**. Die mitge
 | `SMTP_PASSWORD` | leer | Passwort. |
 | `SMTP_FROM` | leer | Absender, zum Beispiel `DER PLAN <plan@example.de>`. |
 | `MAIL_MODE` | leer | `log`: nur zum Testen. Mails werden **nicht gesendet**, sondern in die Logs geschrieben, samt der Links. |
+| `TRUST_PROXY` | leer | `1`: Der Absender wird aus `X-Forwarded-For` gelesen (letzter Eintrag). **Hinter einem Reverse-Proxy setzen**, sonst gelten alle Nutzer als ein Absender, und 5 falsche Geheimwörter sperren das Anlegen für alle. Ohne Proxy leer lassen, weil sich der Header sonst fälschen lässt. |
 
 Diese Variablen sind im Image bereits gesetzt und werden normalerweise nicht geändert:
 

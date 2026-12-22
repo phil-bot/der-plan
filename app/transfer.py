@@ -33,6 +33,11 @@ def _members(conn, table, key, item, pname):
 
 def export_event(conn, eid):
     ev = conn.execute("SELECT name, date_from, date_to FROM events WHERE id = ?", (eid,)).fetchone()
+
+    def in_range(day):
+        # Einträge außerhalb des Zeitraums entfallen, sonst ließe sich die Datei nicht wieder importieren
+        return bool(ev["date_from"]) and ev["date_from"] <= day <= ev["date_to"]
+
     parts = conn.execute("SELECT id, name, group_name, factor FROM participants WHERE event_id = ? ORDER BY id", (eid,)).fetchall()
     pname = {r["id"]: r["name"] for r in parts}
 
@@ -88,7 +93,7 @@ def export_event(conn, eid):
             "cook": pname.get(m["cook_id"]) or None,
             "cook_group": m["cook_group"] or "",
             "items": meal_items.get(m["id"], []),
-        } for m in meals],
+        } for m in meals if in_range(m["day"])],
         "shopping": [{"name": s["name"], "amount": s["amount"], "unit": s["unit"], "note": s["note"],
                       "checked": bool(s["checked"])} for s in conn.execute(
             "SELECT name, amount, unit, note, checked FROM shopping_items WHERE event_id = ? AND meal_id IS NULL ORDER BY id", (eid,))],
@@ -104,7 +109,8 @@ def export_event(conn, eid):
                                 "WHERE event_id = ? ORDER BY id", (eid,))],
         "presence": [{"participant": pname.get(r["participant_id"]), "day": r["day"], "from": r["time_from"], "to": r["time_to"]}
                      for r in conn.execute(
-            "SELECT participant_id, day, time_from, time_to FROM presence WHERE event_id = ? ORDER BY day, participant_id", (eid,))],
+            "SELECT participant_id, day, time_from, time_to FROM presence WHERE event_id = ? ORDER BY day, participant_id", (eid,))
+            if in_range(r["day"])],
         "rooms": [{"name": r["name"], "beds": r["beds"], "members": _members(conn, "room_members", "room_id", r["id"], pname)}
                   for r in conn.execute("SELECT * FROM rooms WHERE event_id = ? ORDER BY id", (eid,))],
         "rides": [{"driver": pname.get(r["driver_id"]), "direction": r["direction"], "origin": r["origin"],
@@ -126,6 +132,12 @@ def _text(value, max_len, field):
 
 def _opt(value, max_len):
     return str(value or "").strip()[:max_len]
+
+
+def _link(value):
+    """Nur http- und https-Links, alles andere entfällt."""
+    s = _opt(value, 500)
+    return s if re.match(r"^https?://", s) else ""
 
 
 def _amount(value):
@@ -224,6 +236,7 @@ def _import(conn, data, target=None):
     if not isinstance(ev, dict):
         raise TransferError("Abschnitt „event“ fehlt")
     name = _text(ev.get("name"), 120, "Name der Veranstaltung")
+    name = "".join(c if c.isprintable() else " " for c in name)
     df, dt = _date(ev.get("date_from"), "Von"), _date(ev.get("date_to"), "Bis")
     if bool(df) != bool(dt):
         raise TransferError("Von und Bis müssen gemeinsam angegeben sein")
@@ -308,7 +321,7 @@ def _import(conn, data, target=None):
         rname = _text(r.get("name"), 150, "Rezeptname")
         rids[rname] = conn.execute(
             "INSERT INTO recipes (event_id, name, persons, link, details) VALUES (?, ?, ?, ?, ?)",
-            (eid, rname, _num(r.get("persons"), "Personen", 0.1, 1000), _opt(r.get("link"), 500),
+            (eid, rname, _num(r.get("persons"), "Personen", 0.1, 1000), _link(r.get("link")),
              _opt(r.get("details"), 2000))).lastrowid
         for i in _items(r, "items"):
             i = _entry(i, "items")

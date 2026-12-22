@@ -8,7 +8,8 @@ Der Server in DER PLAN spricht nur **HTTP** auf Port 8080 und kennt kein TLS. F�
 - **Alle Pfade** an den Container auf Port 8080 weiterleiten, nicht nur `/api`. Die Veranstaltungsseiten haben die Form `/<Code>`.
 - **`BASE_URL`** auf die öffentliche Adresse setzen, zum Beispiel `https://plan.example.de` (siehe [Konfiguration](installation-and-configuration.md#konfiguration)).
 - **Anfragegröße:** Der Import von Exportdateien schickt bis zu 6 MB. Hat der Proxy ein Größenlimit, muss es darüber liegen. Bei Traefik gibt es standardmäßig keines.
-- Websockets, Sticky Sessions oder besondere Header sind **nicht nötig**. Der Server wertet keine `X-Forwarded-*`-Header aus. In den Logs der App erscheint daher als Client-Adresse die des Proxys.
+- **`TRUST_PROXY=1`** setzen. Dann begrenzt der Server Fehlversuche beim Geheimwort je Absender statt gemeinsam. Der Proxy muss dafür `X-Forwarded-For` setzen (Traefik tut das), und Port 8080 darf nicht zusätzlich direkt erreichbar sein.
+- Websockets und Sticky Sessions sind **nicht nötig**. In den Logs der App erscheint als Client-Adresse die des Proxys.
 
 ## Beispiel: Traefik (Docker-Provider)
 
@@ -30,6 +31,7 @@ Als `docker-compose.yml` (ersetzt die mitgelieferte Datei, die Portfreigabe entf
           SMTP_PASSWORD: ${SMTP_PASSWORD:-}
           SMTP_FROM: ${SMTP_FROM:-}
           MAIL_MODE: ${MAIL_MODE:-}
+          TRUST_PROXY: ${TRUST_PROXY:-1}
         volumes:
           - der-plan-data:/data
         networks:

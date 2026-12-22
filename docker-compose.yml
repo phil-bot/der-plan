@@ -14,6 +14,7 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       MAIL_MODE: ${MAIL_MODE:-}
+      TRUST_PROXY: ${TRUST_PROXY:-}
     volumes:
       - der-plan-data:/data     # Datenbank (Backup siehe docs/operations/backup-and-update.md)
 

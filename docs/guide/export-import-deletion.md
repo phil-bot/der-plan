@@ -8,6 +8,7 @@ Der Export erzeugt eine JSON-Datei mit allen Angaben der Veranstaltung: Name und
 
 - Der Export ist auch mit dem **Lese-Link** möglich.
 - Die Datei enthält **keine Zugangslinks und keine E-Mail-Adresse**.
+- Anwesenheiten und Essen außerhalb des Zeitraums (Altbestand) stehen nicht in der Datei.
 - Der Dateiname lautet `der-plan-<Name>-<Datum>.json`.
 - Bezüge zwischen den Daten sind über Namen angegeben (Teilnehmer, Kategorien, Listen, Rezepte). Man kann die Datei im Texteditor lesen.
 

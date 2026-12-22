@@ -55,6 +55,7 @@ Der Server löscht Veranstaltungen, die **ein Jahr lang nicht aufgerufen** wurde
 - **Neustart:** Der Server hält einen Zähler für Änderungen im Speicher (für die Live-Aktualisierung). Nach einem Neustart setzt er sich zurück. Das ist unkritisch: Offene Browser laden dann einmal neu.
 - **Last:** Der Server verarbeitet Anfragen in Threads, aber alle Datenbankzugriffe laufen nacheinander unter einer Sperre. Das reicht für viele gleichzeitige Nutzer einer Veranstaltung. Für sehr viele parallele Veranstaltungen ist die App nicht gedacht.
 - **Größenlimits:** normale Anfragen bis 1 MB, Import bis 6 MB.
+- **Verbindungen:** Kommen 30 Sekunden lang keine Daten, schließt der Server die Verbindung. Die Zahl gleichzeitiger Verbindungen begrenzt er nicht, das ist Aufgabe des Reverse-Proxys.
 - **Datenschutz:** Der Server speichert keine Benutzerkonten. Gespeichert werden Zugangscodes (Bearbeiten-Link nur als Hash, Lese-Link zusätzlich im Klartext), optional eine E-Mail-Adresse je Veranstaltung und die Veranstaltungsdaten. Die Adresse dient nur dem Export vor der Löschung und wird mit der Veranstaltung gelöscht.
 
 ## Fehlersuche
@@ -64,8 +65,10 @@ Der Server löscht Veranstaltungen, die **ein Jahr lang nicht aufgerufen** wurde
 | „Anlegen ist deaktiviert (CREATE_SECRET nicht gesetzt).“ | `CREATE_SECRET` in der `.env` setzen, Container neu starten. |
 | „E-Mail-Versand ist nicht konfiguriert. Veranstaltungen können nicht angelegt werden.“ | `SMTP_HOST` (und die übrigen SMTP-Variablen) setzen. |
 | „Geheimwort falsch.“ | Eingabe stimmt nicht mit `CREATE_SECRET` überein. Die Antwort kommt absichtlich verzögert. |
+| „Zu viele Fehlversuche.“ | 5 falsche Geheimwörter innerhalb von 10 Minuten vom selben Absender. Warten oder den Container neu starten. Trifft es alle Nutzer zugleich, fehlt hinter dem Reverse-Proxy [`TRUST_PROXY`](installation-and-configuration.md#konfiguration). |
+| „Außerhalb des neuen Zeitraums gibt es noch Einträge“ | Zuerst die genannten Anwesenheiten und Essen entfernen, dann den Zeitraum ändern. |
 | „Tageslimit für neue Veranstaltungen erreicht.“ | `MAX_EVENTS_PER_DAY` erhöhen oder 24 Stunden warten. |
-| „Die E-Mail konnte nicht gesendet werden.“ | SMTP-Server, Port, Zugangsdaten oder STARTTLS prüfen (siehe [E-Mail-Versand](installation-and-configuration.md#e-mail-versand)). Die genaue Ursache schreibt der Server beim Anlegen **nicht** ins Log. Zum Eingrenzen zeitweise `MAIL_MODE=log` ohne `SMTP_HOST` verwenden, um zu sehen, ob alles andere funktioniert. |
+| „Die E-Mail konnte nicht gesendet werden.“ | SMTP-Server, Port, Zugangsdaten oder STARTTLS prüfen (siehe [E-Mail-Versand](installation-and-configuration.md#e-mail-versand)). Die genaue Ursache steht im Log hinter „Zugangsmail fehlgeschlagen: …“. |
 | „Zugang ungültig. Bitte den Link aus deiner E-Mail verwenden.“ | Der Code ist falsch, gesperrt (`revoke`), als Lese-Link ersetzt oder die Veranstaltung ist gelöscht. Mit `events` und `token` prüfen. |
 | Links in Mails zeigen auf `localhost` | `BASE_URL` falsch (siehe [Konfiguration](installation-and-configuration.md#konfiguration)). |
 | Container ist `unhealthy` | `docker compose logs app` ansehen. Meist ein Startfehler, etwa fehlende Schreibrechte auf `/data` (Bind-Mount, UID 1000). |

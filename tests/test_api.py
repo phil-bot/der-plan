@@ -4,9 +4,11 @@ Es werden keine Beispieldaten angelegt; jeder Test erzeugt seine Daten selbst.
 Ausführen: python3 tests/test_api.py
 """
 import time
+import http.client
 import json
 import os
 import re
+import socket
 from pathlib import Path
 import sys
 import tempfile
@@ -38,6 +40,7 @@ def fake_send(to, subject, body, attachments=None):  # Mails abfangen statt send
 
 
 mail.send = fake_send
+LOG_MESSAGE = main.Handler.log_message
 main.Handler.log_message = lambda *a: None
 
 conn = connect()
@@ -745,6 +748,100 @@ def test_slow_secret_and_mail_do_not_block_others():
     finally:
         mail.send = original
     assert not conn.execute("SELECT 1 FROM events WHERE name = 'Langsame Mail'").fetchone()
+
+
+def own_event(name):
+    eid = create_event(conn, name, "2027-03-01", "2027-03-05")
+    return eid, new_token(conn, eid, "write")
+
+
+def test_negative_content_length_is_rejected():
+    for value in ("-1", "abc"):
+        c = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        c.putrequest("POST", "/api/events")
+        c.putheader("Content-Length", value)
+        c.endheaders()
+        assert c.getresponse().status == 400, value
+        c.close()
+
+
+def test_idle_connection_is_closed_without_error():
+    errors = []
+    old_timeout, old_log, old_error = main.Handler.timeout, main.Handler.log_message, server.handle_error
+    main.Handler.timeout, main.Handler.log_message = 0.5, LOG_MESSAGE
+    server.handle_error = lambda *a: errors.append(a)
+    try:
+        with socket.create_connection(server.server_address, timeout=5) as c:
+            assert c.recv(10) == b""
+        time.sleep(0.2)
+    finally:
+        main.Handler.timeout, main.Handler.log_message, server.handle_error = old_timeout, old_log, old_error
+    assert not errors
+
+
+def test_secret_fails_are_limited_per_client():
+    main.SECRET_FAILS.clear()
+    body = {"secret": "falsch", "name": "A", "email": "a@b.de"}
+    for _ in range(main.SECRET_MAX_FAILS):
+        assert call("POST", "/events", None, body)[0] == 403
+    assert call("POST", "/events", None, {**body, "secret": "geheim"})[0] == 429
+    os.environ["TRUST_PROXY"] = "1"  # anderer Absender hinter dem Proxy ist nicht gesperrt
+    try:
+        req = urllib.request.Request(BASE + "/api/events", data=json.dumps(body).encode(),
+                                     headers={"X-Forwarded-For": "203.0.113.7"})
+        try:
+            urllib.request.urlopen(req)
+        except urllib.error.HTTPError as e:
+            assert e.code == 403
+    finally:
+        del os.environ["TRUST_PROXY"]
+        main.SECRET_FAILS.clear()
+
+
+def test_static_files_forbid_framing():
+    with urllib.request.urlopen(BASE + "/") as r:
+        assert "frame-ancestors 'none'" in r.headers["Content-Security-Policy"]
+
+
+def test_range_cannot_drop_entries_and_export_stays_importable():
+    eid, t = own_event("Zeitraum")
+    pid = ok("POST", "/participants", t, {"name": "Anna"})[0]["id"]
+    ok("PUT", "/presence", t, {"participant_id": pid, "day": "2027-03-05", "present": True})
+    ok("POST", "/meals", t, {"day": "2027-03-04", "slot": "abends", "description": "Suppe"})
+    short = {"name": "Zeitraum", "date_from": "2027-03-01", "date_to": "2027-03-03"}
+    status, data = call("PATCH", "/event", t, short)
+    assert status == 400 and "05.03." in data["error"] and "04.03." in data["error"]
+    assert call("PATCH", "/event", t, {"name": "Zeitraum", "date_from": "", "date_to": ""})[0] == 400
+    # Altbestand außerhalb des Zeitraums: blockiert nichts und fehlt im Export
+    conn.execute("UPDATE events SET date_to = '2027-03-03' WHERE id = ?", (eid,))
+    conn.commit()
+    ok("PATCH", "/event", t, short)
+    export = ok("GET", "/export", t)
+    assert export["presence"] == [] and export["meals"] == []
+    ok("POST", "/event/import", t, {"data": export})
+
+
+def test_name_without_control_characters():
+    _, t = own_event("Steuerzeichen")
+    assert call("PATCH", "/event", t, {"name": "a\nb", "date_from": "", "date_to": ""})[0] == 400
+
+
+def test_import_drops_other_links():
+    _, t = own_event("Links")
+    data = ok("GET", "/export", t)
+    data["recipes"] = [{"name": "A", "persons": 1, "link": "javascript:alert(1)", "items": []},
+                       {"name": "B", "persons": 1, "link": "https://example.org", "items": []}]
+    ok("POST", "/event/import", t, {"data": data})
+    assert [r["link"] for r in ok("GET", "/recipes", t)] == ["", "https://example.org"]
+
+
+def test_new_participant_joins_travel_category():
+    _, t = own_event("Fahrtkosten")
+    ok("POST", "/costs/categories", t, {"name": "Fahrtkosten"})
+    ok("POST", "/costs/categories", t, {"name": "Bier"})
+    pid = ok("POST", "/participants", t, {"name": "Spät"})[0]["id"]
+    cats = {c["name"]: c["participant_ids"] for c in ok("GET", "/costs", t)["categories"]}
+    assert cats == {"Fahrtkosten": [pid], "Bier": []}
 
 
 if __name__ == "__main__":

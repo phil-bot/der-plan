@@ -69,7 +69,7 @@ Eine Renderfunktion bekommt das Element `#view`, lädt ihre Daten über `api()` 
 | `field`, `choice`, `places` | `ui/formulare.js` | Formularfelder; `places(p)` rechnet den Faktor auf Plätze (aufrunden). |
 | Faktor-Dialog, Personen-Auswahl, Teilen-Dialog, Menü | `ui/faktor.js`, `personen.js`, `teilen.js`, `verlauf.js` | Wiederverwendbare Dialoge. |
 | `installieren.js`, `farben.js` | `ui/` | Installationsknopf (PWA), Farbschema und Darstellung. |
-| `loadCatalog`, `catalogProduct`, `checkCatalogInput` | `ui/katalog.js` | Lädt den Produktkatalog einmal (`GET /api/supermarkt`), legt die Vorschlagsliste `<datalist id="products">` in die Seite und findet Produkte zu einem getippten Namen. |
+| `loadCatalog`, `catalogProduct`, `checkCatalogInput` | `ui/katalog.js` | Lädt den Produktkatalog einmal (`GET /api/supermarkt`), zeigt unter dem Eingabefeld eine eigene Vorschlagsliste und findet Produkte zu einem getippten Namen. |
 | `productRow`, `rowData`, `unitOptionsHtml` | `ui/produktzeile.js` | Eingabezeile Produkt, Menge, Einheit, Notiz. Rezept-Editor und Einkaufsliste nutzen dieselbe Zeile. |
 
 Neue gemeinsame Bausteine gehören nach `js/ui/`, nicht in eine Ansicht. Doppelte Logik zwischen Ansichten (zum Beispiel Zimmer und Fahrten) wird vereinheitlicht, nicht kopiert.
@@ -77,7 +77,7 @@ Neue gemeinsame Bausteine gehören nach `js/ui/`, nicht in eine Ansicht. Doppelt
 ### Produktkatalog im Frontend
 
 - Tabs, die Produktzeilen zeigen (`einkauf`, `essen`), rufen `loadCatalog()` beim Rendern auf, parallel zu ihren Daten. Danach ist `CATALOG` gesetzt.
-- Felder mit Produktnamen tragen `data-catalog` und `list="products"`. Beim Tippen setzt `checkCatalogInput` eine Browser-Fehlermeldung („Nicht im Katalog …“), wenn der Name nicht passt. Ausgenommen ist der unveränderte Ursprungswert (Altdaten bleiben speicherbar).
+- Felder mit Produktnamen tragen `data-catalog` (Rolle `combobox`). Beim Tippen setzt `checkCatalogInput` eine Browser-Fehlermeldung („Nicht im Katalog …“), wenn der Name nicht passt. Ausgenommen ist der unveränderte Ursprungswert (Altdaten bleiben speicherbar).
 - Wird ein Produkt gewählt, zeigt die Einheitenauswahl nur noch dessen `units`. Eine gespeicherte Einheit bleibt wählbar, auch wenn der Katalog sie nicht (mehr) kennt.
 - **Endgültig entscheidet der Server** (`catalog_item`). Das Frontend ist nur Komfort.
 - Die **Namenssuche** in `catalogProduct` muss dieselbe Reihenfolge wie `supermarkt.find` im Backend haben (gleicher Name, ohne Plural-Endung, Katalogname ohne Endung, jeweils erst genau, dann mit vereinfachten Umlauten).

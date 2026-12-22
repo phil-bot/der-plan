@@ -17,7 +17,7 @@ async function kosten(view) {
     </section>
     <section class="card">
       <h2>Ausgleich</h2>
-      ${s.unassigned_cents ? `<p class="error">${eur(s.unassigned_cents)} nicht verteilt: In der Kategorie haben alle Beteiligten Faktor/Personen 0.</p>` : ""}
+      ${s.unassigned_cents ? `<p class="error">${eur(s.unassigned_cents)} nicht verteilt: Es ist niemand ausgewählt, oder alle Ausgewählten haben Faktor/Personen 0.</p>` : ""}
       ${s.transfers.length ? `<ul class="list">${s.transfers.map((t) => `<li><span class="main">${esc(t.from)} zahlt an ${esc(t.to)}</span><span class="amt">${eur(t.amount_cents)}</span></li>`).join("")}</ul>` : '<p class="muted">Alles ausgeglichen.</p>'}
     </section>
     <section class="card">

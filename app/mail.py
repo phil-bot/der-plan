@@ -21,6 +21,7 @@ def configured():
 def send(to, subject, body, attachments=None):
     """attachments: Liste aus (Dateiname, Bytes, MIME-Typ), z. B. ("export.json", b"...", "application/json")."""
     attachments = attachments or []
+    subject = " ".join(subject.split())  # Zeilenumbrüche sind im Betreff nicht erlaubt
     if not os.environ.get("SMTP_HOST"):
         if os.environ.get("MAIL_MODE") == "log":
             files = "".join(f"\n[Anhang: {n}, {len(d)} Bytes]" for n, d, _ in attachments)

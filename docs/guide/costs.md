@@ -50,7 +50,7 @@ Fahrtkosten gehören zu einer [Fahrgemeinschaft](rides.md) und werden hier einge
 
 Der **Fahrer ist der Zahler**. Fahrer, Beschreibung und Datum gibt man nicht an. Die Fahrt erscheint danach in der Ausgabenliste („Fahrtkosten, auf die Insassen verteilt“). Der Stift ändert Betrag und Verteilung, „Kosten entfernen“ nimmt die Kosten zurück, die Fahrt bleibt bestehen.
 
-Wählt man „Fahrtkosten“ **ohne** Fahrt, entsteht eine normale Ausgabe in der automatisch angelegten Kategorie „Fahrtkosten“, an der alle Teilnehmer beteiligt sind.
+Wählt man „Fahrtkosten“ **ohne** Fahrt, entsteht eine normale Ausgabe in der automatisch angelegten Kategorie „Fahrtkosten“, an der alle Teilnehmer beteiligt sind. Später angelegte Teilnehmer kommen automatisch dazu.
 
 ## Siehe auch
 

@@ -73,6 +73,8 @@ Die Einkaufsliste besteht aus zwei Teilen, die zusammen angezeigt werden:
 
    Die ganze Liste ist nach den **Abteilungen des Supermarkts** gruppiert (Obst und Gemüse, Backwaren, Kühlregal und so weiter, in dieser Reihenfolge). Erledigte Einträge stehen in ihrer Gruppe unten. Eigene Artikel sortieren sich über ihren Namen in dieselben Gruppen ein, Einträge ohne Katalog-Treffer stehen am Ende.
 
+Über der Liste stehen **Unterreiter**: „Alle“ (vorausgewählt) und je einer für jede Abteilung, in der Artikel stehen. Die Zahl nennt alle Artikel, auch erledigte. Die Auswahl bleibt beim Hinzufügen und beim automatischen Aktualisieren stehen. Wird die gewählte Abteilung leer, zeigt die Liste wieder „Alle“.
+
 Zum Abhaken tippt man das Kästchen an. Erledigte Einträge rutschen nach unten. Bei Rezept-Zutaten gilt der Haken nur, solange die Menge nicht steigt: Wächst die benötigte Menge (zum Beispiel weil jemand später abreist), wird der Haken entfernt, damit nichts vergessen wird. Ist die Anwesenheit noch nicht eingetragen, steht bei der Zutat „Menge unvollständig, Anwesenheit fehlt“.
 
 Die Einkaufsliste wird bei Änderungen anderer Personen automatisch aktualisiert (alle 3 Sekunden, siehe [Seitenmenü und App](app-and-menu.md#aktualisierung)).

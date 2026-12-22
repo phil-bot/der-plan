@@ -63,6 +63,9 @@ ul.list .main {
 .subtab[aria-selected="true"] .muted {
   color: inherit;
 }
+.shop-tabs {
+  margin: 12px 0 8px;
+}
 .done span.main {
   text-decoration: line-through;
   color: var(--muted);

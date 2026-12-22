@@ -90,28 +90,55 @@ function shopGroups(items) {
     if (last && last.id === i.category.id) last.items.push(i);
     else groups.push({ id: i.category.id, name: i.category.name, items: [i] });
   }
+  return groups;
+}
+// Ein Unterreiter je Abteilung mit Artikeln, davor „Alle“. activeShop === null bedeutet „Alle“.
+function shopTabs(groups, total) {
+  const tab = (id, name, count) =>
+    `<button type="button" role="tab" class="subtab" aria-selected="${activeShop === id}" data-shop-tab="${id === null ? "" : esc(String(id))}" data-allow-read>${esc(name)} <span class="muted">(${count})</span></button>`;
+  return `<div class="subtabs shop-tabs" role="tablist" aria-label="Abteilungen">
+    ${tab(null, "Alle", total)}${groups.map((g) => tab(g.id, g.name, g.items.length)).join("")}
+  </div>`;
+}
+function shopList(groups) {
+  const shown = activeShop === null ? groups : groups.filter((g) => g.id === activeShop);
   return (
-    groups
+    shown
       .map(
         (g) =>
-          `<section class="shop-group"><h3>${esc(g.name)}</h3><ul class="list">${g.items.map((i) => shopRow(i)).join("")}</ul></section>`,
+          // bei nur einer Abteilung nennt schon der Reiter den Namen
+          `<section class="shop-group">${activeShop === null ? `<h3>${esc(g.name)}</h3>` : ""}<ul class="list">${g.items.map((i) => shopRow(i)).join("")}</ul></section>`,
       )
       .join("") || '<ul class="list"><li class="muted">Leer.</li></ul>'
   );
 }
 async function einkauf(view) {
   const [items] = await Promise.all([api("GET", "/shopping"), loadCatalog()]);
+  const groups = shopGroups(items);
+  // Ist die gewählte Abteilung leer geworden, wieder „Alle“ zeigen
+  if (!groups.some((g) => g.id === activeShop)) activeShop = null;
   view.innerHTML = `
   <section class="card">
     <h2>Einkaufsliste</h2>
     <p class="muted">Artikel aus dem Essensplan stehen hier auch, mit dem Hinweis „aus Essen“. Abhaken gilt überall. Produkte gibt es nur aus dem Katalog, die Liste ist nach Supermarkt-Abteilungen geordnet. Menge und Einheit sind optional.</p>
     <form id="shopForm">${productRow({}, ibtn("add", "Hinzufügen", { type: "submit" }), true)}</form>
-    ${shopGroups(items)}
+    ${groups.length ? shopTabs(groups, items.length) : ""}
+    ${shopList(groups)}
   </section>`;
   $("#shopForm").onsubmit = async (ev) => {
     ev.preventDefault();
     await quiet(act("POST", "/shopping", rowData(ev.target)));
     einkauf(view);
   };
+  view.querySelectorAll("[data-shop-tab]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        const id = b.dataset.shopTab;
+        const group = groups.find((g) => String(g.id) === id);
+        activeShop = group ? group.id : null;
+        editingShop = null;
+        einkauf(view);
+      }),
+  );
   wireShop(view, () => einkauf(view));
 }

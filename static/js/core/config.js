@@ -18,6 +18,7 @@ let catFormOpen = false; // Formular "Neue Kategorie" offen
 let listFormOpen = false; // Formular "Neue Liste" offen
 let editingList = null; // Liste im Umbenennen-Modus
 let activeList = null; // gewählte Liste (Unterreiter)
+let activeShop = null; // gewählte Abteilung der Einkaufsliste (null = Alle)
 let editingShop = null; // Artikel im Bearbeiten-Modus (Einkauf und Essen)
 let packPerson = null; // Filter "Wer bringt es mit?": "p:<id>" oder "g:<Gruppe>"
 

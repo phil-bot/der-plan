@@ -2756,7 +2756,8 @@
       "defaultUnit": "g",
       "density": 1.05,
       "unitOverrides": {
-        "packung": 500
+        "packung": 500,
+        "glas": 690
       }
     },
     "gehackte tomaten": {
@@ -9322,7 +9323,10 @@
         "packung"
       ],
       "defaultUnit": "g",
-      "density": 1.05
+      "density": 1.05,
+      "unitOverrides": {
+        "dose": 400
+      }
     },
     "tomatenpüree": {
       "name": "Tomatenpüree",
@@ -9447,7 +9451,10 @@
         "packung"
       ],
       "defaultUnit": "g",
-      "density": 0.8
+      "density": 0.8,
+      "unitOverrides": {
+        "glas": 650
+      }
     },
     "champignons dose": {
       "name": "Champignons (Dose)",
@@ -9462,7 +9469,10 @@
         "packung"
       ],
       "defaultUnit": "g",
-      "density": 0.8
+      "density": 0.8,
+      "unitOverrides": {
+        "dose": 230
+      }
     },
     "artischocken": {
       "name": "Artischocken",
@@ -9592,7 +9602,10 @@
         "packung"
       ],
       "defaultUnit": "g",
-      "density": 1.0
+      "density": 1.0,
+      "unitOverrides": {
+        "dose": 250
+      }
     },
     "ananas dose": {
       "name": "Ananas (Dose)",
@@ -9607,7 +9620,10 @@
         "packung"
       ],
       "defaultUnit": "g",
-      "density": 1.0
+      "density": 1.0,
+      "unitOverrides": {
+        "dose": 340
+      }
     },
     "mandarinen dose": {
       "name": "Mandarinen (Dose)",
@@ -9622,7 +9638,10 @@
         "packung"
       ],
       "defaultUnit": "g",
-      "density": 1.0
+      "density": 1.0,
+      "unitOverrides": {
+        "dose": 175
+      }
     },
     "fruchtcocktail": {
       "name": "Fruchtcocktail",
@@ -9901,7 +9920,10 @@
         "packung"
       ],
       "defaultUnit": "g",
-      "density": 0.8
+      "density": 0.8,
+      "unitOverrides": {
+        "dose": 220
+      }
     },
     "baked beans": {
       "name": "Baked Beans",
@@ -9961,7 +9983,10 @@
         "packung"
       ],
       "defaultUnit": "g",
-      "density": 1.0
+      "density": 1.0,
+      "unitOverrides": {
+        "glas": 350
+      }
     },
     "zwiebelringe röstzwiebeln": {
       "name": "Röstzwiebeln",
@@ -20266,7 +20291,10 @@
         "packung"
       ],
       "defaultUnit": "g",
-      "density": 0.8
+      "density": 0.8,
+      "unitOverrides": {
+        "dose": 285
+      }
     },
     "natto": {
       "name": "Natto",
@@ -21511,7 +21539,11 @@
     "zwetschge": "zwetschgen",
     "zwiebeln": "zwiebel",
     "äpfel": "apfel",
-    "öl": "sonnenblumenöl"
+    "öl": "sonnenblumenöl",
+    "fanta": "orangenlimonade",
+    "grillwurst": "bratwurst",
+    "holzkohle": "grillkohle",
+    "becher": "pappbecher"
   },
   "unitAliases": {
     "g": [

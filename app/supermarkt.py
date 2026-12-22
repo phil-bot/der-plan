@@ -4,6 +4,7 @@ Die Datei wird bei jeder Änderung (Änderungsdatum) automatisch neu gelesen. We
 braucht den Server dafür nicht neu zu starten. Ist die Datei gerade kaputt, bleibt der letzte gültige Stand aktiv.
 """
 import json
+import math
 import os
 import sys
 import threading
@@ -59,6 +60,17 @@ def _unit_keys(units, conversions):
     return keys or None
 
 
+def _sizes(overrides, conversions):
+    """Packungsgrößen eines Produkts aus „unitOverrides“: Einheit -> Menge in der Katalog-Einheit des Produkts."""
+    out = {}
+    if isinstance(overrides, dict):
+        for unit, value in overrides.items():
+            key = ALIASES.get(norm(unit), norm(unit))
+            if key in conversions and isinstance(value, (int, float)) and value > 0:
+                out[key] = float(value)
+    return out
+
+
 def _build(raw):
     categories = {}
     for cid, c in raw.get("categories", {}).items():
@@ -76,7 +88,8 @@ def _build(raw):
         item = {"key": key, "name": p["name"], "unit": unit,
                 "category": p.get("categoryId") if p.get("categoryId") in categories else "sonstiges",
                 "density": p.get("density") or None, "piece": p.get("pieceWeight") or None,
-                "units": _unit_keys(p.get("units"), conversions)}
+                "units": _unit_keys(p.get("units"), conversions),
+                "sizes": _sizes(p.get("unitOverrides"), conversions), "aliases": []}
         products.append(item)
         for name in (norm(key), norm(p["name"])):
             exact.setdefault(name, item)
@@ -85,6 +98,15 @@ def _build(raw):
                 stem.setdefault(s, item)
             for s in stems(fold(name), catalog=True):
                 stem_folded.setdefault(s, item)
+    # Synonyme nach allen Produktnamen eintragen: Ein echter Name gewinnt immer
+    by_key = {p["key"]: p for p in products}
+    for alias, target in raw.get("synonyms", {}).items():
+        item = by_key.get(target) or exact.get(norm(target))
+        name = norm(alias)
+        if item and name not in exact:
+            exact[name] = item
+            folded.setdefault(fold(name), item)
+            item["aliases"].append(name)
     return {"categories": categories, "conversions": conversions, "products": products,
             "exact": exact, "folded": folded, "stem": stem, "stem_folded": stem_folded}
 
@@ -171,8 +193,10 @@ def convert(amount, unit, product):
     key = unit_key(unit)
     if key is None:
         return None
-    amount, base = to_base(amount, key)
     target = product["unit"]
+    if key in product["sizes"]:  # die Packungsgröße des Produkts geht vor dem Pauschalwert
+        return amount * product["sizes"][key], label(target)
+    amount, base = to_base(amount, key)
     if base == target:
         return amount, label(target)
     density, piece = product["density"] or 1.0, product["piece"]
@@ -184,6 +208,22 @@ def convert(amount, unit, product):
     if target == "ml":
         return grams / density, "ml"
     return (grams / piece, label("stk")) if piece else None
+
+
+CONTAINERS = {"dose": ("Dose", "Dosen"), "glas": ("Glas", "Gläser")}
+
+
+def containers(amount, product, used=None):
+    """„≈ 2 Dosen“ zu einer Menge in der Katalog-Einheit, sonst leer. Nur für Produkte mit eigener Dosen- oder
+    Glasgröße. used: in den Rezepten verwendete Einheit, sie geht vor der Reihenfolge im Katalog."""
+    if not product or amount <= 0:
+        return ""
+    keys = [used] + (product["units"] or list(product["sizes"]))
+    key = next((k for k in keys if k in CONTAINERS and k in product["sizes"]), None)
+    if not key:
+        return ""
+    n = max(1, math.ceil(amount / product["sizes"][key] - 1e-6))
+    return f"≈ {n} {CONTAINERS[key][n > 1]}"
 
 
 def plain(amount, unit):
@@ -219,7 +259,7 @@ def suggestions():
     units = ["g", "kg", "ml", "l", label("stk")] + [label(k) for k in data["conversions"] if k not in ("kg", "l")]
     return {
         "products": [{"name": p["name"], "unit": label(p["unit"]), "category": data["categories"][p["category"]]["name"],
-                      "units": allowed_units(p)} for p in data["products"]],
+                      "units": allowed_units(p), "aliases": p["aliases"]} for p in data["products"]],
         "categories": sorted(data["categories"].values(), key=lambda c: c["sort"]),
         "units": list(dict.fromkeys(units)),
     }

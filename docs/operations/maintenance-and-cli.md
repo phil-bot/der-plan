@@ -95,6 +95,12 @@ volumes:
 
 `units` ist eine Liste der Einheiten, in denen man das Produkt erfassen darf, zum Beispiel `"units": ["g", "kg", "EL", "TL", "Tasse"]`. Die erste ist die Vorgabe in der Auswahl. Erlaubt sind die Einheiten aus `unitConversions` sowie `g`, `ml` und `stk` (Schreibweisen wie „Stück“, „Pck.“ oder „EL“ gehen auch). Unbekannte Einträge werden ignoriert. Fehlt `units`, greift eine Automatik: die Einheit des Produkts samt `kg` oder `l`, Stück mit `pieceWeight` und ml, l, EL, TL, Tasse mit `density`. Dose, Glas, Becher, Pck., Päckchen, Bund, Scheibe, Prise und Messerspitze gibt es nur über `units`.
 
+**Synonyme und Packungsgrößen:**
+
+- `synonyms` ordnet weitere Schreibweisen einem Produkt-Schlüssel zu (`"klopapier": "toilettenpapier"`). Ein echter Produktname geht immer vor.
+- `unitOverrides` am Produkt gibt an, wie viel eine Dose, ein Glas oder eine Packung enthält, in der Einheit des Produkts (g, ml oder Stück). Der Wert geht vor dem Pauschalwert aus `unitConversions`.
+- Eingetragen wird die **nutzbare Menge**: das Abtropfgewicht bei Ware, die man abgießt (Mais, Bohnen, Gurken, Obst), sonst der gesamte Inhalt (Tomaten, Kokosmilch, Eintopf). Die vorhandenen Werte sind Richtwerte.
+
 Namen sollten im Singular stehen oder so, wie man sie im Rezept schreibt. Mehrzahl und Einzahl findet die App selbst. Namen müssen eindeutig sein. Auch der Schlüssel eines Produkts zählt als Name. Weitere Schlüssel in der Datei (`defaultUnit`, `synonyms`, `unitAliases`) liest der Server derzeit nicht.
 
 Gut zu wissen:

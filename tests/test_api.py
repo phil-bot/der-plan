@@ -41,6 +41,7 @@ def fake_send(to, subject, body, attachments=None):  # Mails abfangen statt send
 
 mail.send = fake_send
 LOG_MESSAGE = main.Handler.log_message
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 main.Handler.log_message = lambda *a: None
 
 conn = connect()
@@ -842,6 +843,37 @@ def test_new_participant_joins_travel_category():
     pid = ok("POST", "/participants", t, {"name": "Spät"})[0]["id"]
     cats = {c["name"]: c["participant_ids"] for c in ok("GET", "/costs", t)["categories"]}
     assert cats == {"Fahrtkosten": [pid], "Bier": []}
+
+
+def test_package_sizes_synonyms_and_container_hint():
+    old = supermarkt.PATH
+    supermarkt.PATH = os.path.join(ROOT_DIR, "app", "supermarkt.json")  # die echten Werte prüfen
+    try:
+        find, convert = supermarkt.find, supermarkt.convert
+        for name, unit, amount in (("Eier", "Packung", 10), ("Mais", "Dose", 285), ("Toilettenpapier", "Packung", 8),
+                                   ("Zwiebel", "Beutel", 10), ("Passierte Tomaten", "Glas", 690)):
+            assert convert(1, unit, find(name))[0] == amount, name
+        for alias, name in (("Sprudel", "Mineralwasser"), ("Klopapier", "Toilettenpapier"), ("Fanta", "Orangenlimonade"),
+                            ("Holzkohle", "Grillkohle"), ("Grillwurst", "Bratwurst"), ("Becher", "Pappbecher")):
+            assert find(alias)["name"] == name, alias
+        beans = find("Kidneybohnen")
+        assert supermarkt.containers(250, beans) == "≈ 1 Dose"
+        assert supermarkt.containers(500, beans) == "≈ 2 Dosen"
+        paste = find("Tomatenmark")
+        assert supermarkt.containers(400, paste, "glas") == "≈ 2 Gläser"
+        eid, t = own_event("Packungen")
+        pid = ok("POST", "/participants", t, {"name": "Anna"})[0]["id"]
+        ok("PUT", "/presence", t, {"participant_id": pid, "day": "2027-03-02", "present": True})
+        data = ok("GET", "/export", t)
+        data["recipes"] = [{"name": "Chili", "persons": 1, "items": [
+            {"name": "Kidneybohnen", "amount": 1, "unit": "Dose"}, {"name": "Kidneybohnen", "amount": 250, "unit": "g"}]}]
+        ok("POST", "/event/import", t, {"data": data})
+        rid = ok("GET", "/recipes", t)[0]["id"]
+        ok("POST", "/meals", t, {"day": "2027-03-02", "slot": "abends", "recipe_id": rid})
+        line = [x for x in ok("GET", "/shopping", t) if x["name"] == "Kidneybohnen"][0]
+        assert line["quantity"] == "500 g (≈ 2 Dosen)", line["quantity"]
+    finally:
+        supermarkt.PATH = old
 
 
 if __name__ == "__main__":

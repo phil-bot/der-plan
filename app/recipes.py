@@ -103,6 +103,11 @@ def shopping_ingredients(conn, eid):
             key = f"{name.casefold()}|{unit}"
             line = lines.setdefault(key, {"key": key, "name": name, "unit": unit, "amount": 0.0, "open": False,
                                           "from": [], "notes": [], "category": supermarkt.category(product)})
+            if product:
+                line["product"] = product
+                used = supermarkt.unit_key(i["unit"])
+                if used in supermarkt.CONTAINERS and i["amount"] is not None:
+                    line.setdefault("container", used)
             if i["note"] and i["note"] not in line["notes"]:
                 line["notes"].append(i["note"])
             if amount is not None:
@@ -114,5 +119,10 @@ def shopping_ingredients(conn, eid):
     for line in lines.values():
         line["checked"] = line["key"] in checks and line["amount"] <= checks[line["key"]] + 1e-6
         line["quantity"] = amount_text(line["amount"], line["unit"])
+        product, used = line.pop("product", None), line.pop("container", None)
+        if product and line["quantity"] and line["unit"] == supermarkt.label(product["unit"]):
+            hint = supermarkt.containers(line["amount"], product, used)
+            if hint:
+                line["quantity"] += f" ({hint})"
         line["note"] = ", ".join(line.pop("notes"))
     return sorted(lines.values(), key=lambda x: (x["category"]["sort"], x["checked"], x["name"].casefold()))

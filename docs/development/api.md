@@ -103,7 +103,7 @@ Alle schreibenden Routen antworten mit der vollständigen Liste ihrer Ressource 
 
 | Methode und Pfad | Rolle | Zweck |
 |---|---|---|
-| `GET /api/supermarkt` | beide | Katalog für die Vorschläge im Frontend: `products` (`[{name, unit, category, units}]`, `units` sind die erlaubten Einheiten in Anzeige-Schreibweise, die erste ist die Vorgabe), `categories` (`[{id, name, sort}]`, sortiert) und `units` (alle wählbaren Einheiten). |
+| `GET /api/supermarkt` | beide | Katalog für die Vorschläge im Frontend: `products` (`[{name, unit, category, units, aliases}]`, `aliases` sind Synonyme, `units` sind die erlaubten Einheiten in Anzeige-Schreibweise, die erste ist die Vorgabe), `categories` (`[{id, name, sort}]`, sortiert) und `units` (alle wählbaren Einheiten). |
 
 ### Katalogprüfung
 

@@ -25,6 +25,12 @@ function buildCatalogIndex(products) {
     catStems(n, true).forEach((s) => stem.has(s) || stem.set(s, p));
     catStems(catFold(n), true).forEach((s) => stemFolded.has(s) || stemFolded.set(s, p));
   }
+  // Synonyme nach allen Produktnamen: Ein echter Name gewinnt immer
+  for (const p of products)
+    for (const a of p.aliases || []) {
+      if (!exact.has(a)) exact.set(a, p);
+      if (!folded.has(catFold(a))) folded.set(catFold(a), p);
+    }
   return { exact, folded, stem, stemFolded };
 }
 
@@ -88,7 +94,8 @@ function acHits(query) {
     const n = catFold(catNorm(p.name));
     if (p === match) return 0;
     if (n.startsWith(q)) return 1;
-    return n.includes(q) ? 2 : -1;
+    if (n.includes(q)) return 2;
+    return (p.aliases || []).some((a) => catFold(a).startsWith(q)) ? 3 : -1;
   };
   return CATALOG.products
     .map((p) => [rank(p), p])

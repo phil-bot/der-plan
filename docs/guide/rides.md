@@ -1,6 +1,6 @@
-# Fahrgemeinschaften
+# Fahrten (Fahrgemeinschaften)
 
-Der Tab **Fahrgemeinschaften** plant, wer mit wem fährt, und verteilt auf Wunsch die Fahrtkosten.
+Der Tab **Fahrten** plant, wer mit wem fährt, und verteilt auf Wunsch die Fahrtkosten.
 
 ## Fahrt anlegen
 

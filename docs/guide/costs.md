@@ -2,7 +2,7 @@
 
 Der Tab **Kosten** verteilt die gemeinsamen Ausgaben fair auf die Teilnehmer und zeigt, wer wem wie viel überweisen muss.
 
-Zuerst müssen unter [Teilnehmer & Anwesenheit](participants-and-attendance.md) die Teilnehmer angelegt sein.
+Zuerst müssen unter [Personen](participants-and-attendance.md) die Teilnehmer angelegt sein.
 
 ## Kategorien
 

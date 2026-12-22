@@ -1,6 +1,6 @@
-# Teilnehmer und Anwesenheit
+# Personen: Teilnehmer und Anwesenheit
 
-Der Tab **Teilnehmer & Anwesenheit** pflegt die eine Teilnehmerliste der Veranstaltung. Sie wird überall verwendet: bei [Kosten](costs.md), im [Essensplan](meals-and-shopping.md) (wer kocht), in den [Listen](lists.md) (wer bringt es mit), bei [Zimmern](rooms.md) und [Fahrten](rides.md).
+Der Tab **Personen** pflegt die eine Teilnehmerliste der Veranstaltung. Sie wird überall verwendet: bei [Kosten](costs.md), im [Essensplan](meals-and-shopping.md) (wer kocht), in den [Listen](lists.md) (wer bringt es mit), bei [Zimmern](rooms.md) und [Fahrten](rides.md).
 
 ## Teilnehmer
 

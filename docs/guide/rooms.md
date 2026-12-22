@@ -1,6 +1,6 @@
 # Zimmer
 
-Der Tab **Zimmeraufteilung** verteilt die Teilnehmer auf die Betten der Unterkunft.
+Der Tab **Zimmer** verteilt die Teilnehmer auf die Betten der Unterkunft.
 
 ## Zimmer anlegen
 

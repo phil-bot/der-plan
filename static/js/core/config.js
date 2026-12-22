@@ -27,9 +27,9 @@ const TABS = [
   ["einkauf", "Einkauf"],
   ["essen", "Essen"],
   ["wuensche", "Listen"],
-  ["anwesenheit", "Teilnehmer & Anwesenheit"],
-  ["zimmer", "Zimmeraufteilung"],
-  ["fahrten", "Fahrgemeinschaften"],
+  ["anwesenheit", "Personen"],
+  ["zimmer", "Zimmer"],
+  ["fahrten", "Fahrten"],
   ["einstellungen", "Einstellungen"],
 ];
 const SLOTS = [

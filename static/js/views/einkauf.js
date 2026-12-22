@@ -121,15 +121,19 @@ async function einkauf(view) {
   <section class="card">
     <h2>Einkaufsliste</h2>
     <p class="muted">Artikel aus dem Essensplan stehen hier auch, mit dem Hinweis „aus Essen“. Abhaken gilt überall. Produkte gibt es nur aus dem Katalog, die Liste ist nach Supermarkt-Abteilungen geordnet. Menge und Einheit sind optional.</p>
-    <form id="shopForm">${productRow({}, ibtn("add", "Hinzufügen", { type: "submit" }), true)}</form>
     ${groups.length ? shopTabs(groups, items.length) : ""}
+  </section>
+  <section class="card" aria-label="Artikel">
+    ${ROLE === "read" ? "" : `<form id="shopForm">${productRow({}, ibtn("add", "Hinzufügen", { type: "submit" }), true)}</form>`}
     ${shopList(groups)}
   </section>`;
-  $("#shopForm").onsubmit = async (ev) => {
-    ev.preventDefault();
-    await quiet(act("POST", "/shopping", rowData(ev.target)));
-    einkauf(view);
-  };
+  const form = $("#shopForm");
+  if (form)
+    form.onsubmit = async (ev) => {
+      ev.preventDefault();
+      await quiet(act("POST", "/shopping", rowData(ev.target)));
+      einkauf(view);
+    };
   view.querySelectorAll("[data-shop-tab]").forEach(
     (b) =>
       (b.onclick = () => {

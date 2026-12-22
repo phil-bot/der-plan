@@ -21,10 +21,11 @@ Den Status ändert man im Bearbeiten-Formular über „Wer bringt es mit?“. Ei
 
 ## Bedienung
 
-- Oben in der Liste steht das Formular zum Hinzufügen (**Text** und **Wer bringt es mit?**). Ist im Filter eine Person gewählt, ist sie vorausgewählt.
-- Darunter stehen zwei getrennte Karten: **Packliste** (wer bringt was) und **Wünsche**. Eine Karte erscheint nur, wenn sie Einträge hat.
+- Die Ansicht hat zwei Karten: oben die Unterreiter, unten die gewählte Liste.
+- Unten steht zuerst das Formular zum Hinzufügen (**Text** und **Wer bringt es mit?**). Ist im Filter eine Person gewählt, ist sie vorausgewählt. Mit dem Lese-Link fehlt das Formular.
+- Darunter folgen **Wünsche** (nur wenn es welche gibt) und die Einträge zum Mitbringen.
 - Je Eintrag gibt es ein Stift-Symbol. Es öffnet das Bearbeiten (Text, Person, Speichern, Abbrechen, Löschen).
-- Der **Filter „Wer bringt es mit?“** steht rechts in der Leiste. Gewählt, zeigt er nur die Packliste dieser Person und zählt, wie viele ihrer Einträge erledigt sind. Wünsche bleiben für alle sichtbar, weil jeder einen Wunsch erfüllen kann.
+- Der **Filter „Wer bringt es mit?“** steht im Kopf der unteren Karte. Gewählt, zeigt er nur die Packliste dieser Person und zählt, wie viele ihrer Einträge erledigt sind. Wünsche bleiben für alle sichtbar, weil jeder einen Wunsch erfüllen kann.
 
 Die Listen werden bei Änderungen anderer Personen automatisch aktualisiert (alle 3 Sekunden, siehe [Seitenmenü und App](app-and-menu.md#aktualisierung)). Mit dem Lese-Link sind Unterreiter und Filter nutzbar, Einträge ändern nicht.
 

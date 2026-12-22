@@ -74,24 +74,10 @@ function listBlock(l, items, people) {
   <div class="head-actions">
   <span class="muted">Filter: </span><select id="packPerson" title="Filter: Wer bringt es mit?" data-allow-read>${whoOptions(people, packPerson, "Alle")}</select>
   </div>`;
-  const addBox =
-    ROLE === "read"
-      ? ""
-      : `<section class="card" aria-label="Eintrag hinzufügen">
-    <h2>Eintrag hinzufügen</h2>
-    ${addForm(l.id, people)}
-  </section>`;
-  return `${addBox}
-  ${
-    wishes.length
-      ? `<section class="card" aria-label="Wünsche ${esc(l.name)}">
-    <h2>Wünsche</h2>
-    <ul class="list">${wishes.map((i) => itemRow(i, people)).join("")}</ul>
-    </section>`
-      : ""
-  }
-  <section class="card" aria-label="Liste ${esc(l.name)}">
+  return `<section class="card" aria-label="Liste ${esc(l.name)}">
   <div class="card-head">${head}</div>
+  ${ROLE === "read" ? "" : addForm(l.id, people)}
+  ${wishes.length ? `<h3>Wünsche</h3><ul class="list">${wishes.map((i) => itemRow(i, people)).join("")}</ul><h3>Mitbringen</h3>` : ""}
   ${
     bring.length
       ? `${hint}<ul class="list">${bring.map((i) => itemRow(i, people)).join("")}</ul>`

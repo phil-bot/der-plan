@@ -35,9 +35,9 @@ Alle Dateien teilen sich **den globalen Namensraum**. Konsequenzen:
 | `einkauf` | Einkauf | `views/einkauf.js` | `einkauf` |
 | `essen` | Essen | `views/essen.js` | `essen` |
 | `wuensche` | Listen | `views/listen.js` | `wuensche` |
-| `anwesenheit` | Teilnehmer & Anwesenheit | `views/anwesenheit.js` | `anwesenheit` |
-| `zimmer` | Zimmeraufteilung | `views/planung.js` | `zimmer` |
-| `fahrten` | Fahrgemeinschaften | `views/planung.js` | `fahrten` |
+| `anwesenheit` | Personen | `views/anwesenheit.js` | `anwesenheit` |
+| `zimmer` | Zimmer | `views/planung.js` | `zimmer` |
+| `fahrten` | Fahrten | `views/planung.js` | `fahrten` |
 | `einstellungen` | Einstellungen | `views/einstellungen.js` | `einstellungen` |
 
 Der Schlüssel `wuensche` heißt historisch so, die Ansicht ist die Seite „Listen“. `planung.js` baut Zimmer und Fahrten aus **einer** gemeinsamen Funktion (`planView`), weil beide nach demselben Muster funktionieren.
